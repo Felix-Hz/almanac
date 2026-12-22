@@ -65,6 +65,7 @@ static void system_build(lv_obj_t *page)
 }
 
 const page_t page_system = {
+    .key = "system",
     .name = "System",
     .icon = &ICON_SYSTEM,
     .build = system_build,

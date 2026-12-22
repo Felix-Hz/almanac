@@ -4,10 +4,9 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=almanac-feed
-Group=almanac-feed
-RuntimeDirectory=almanac
-RuntimeDirectoryMode=0755
+User=almanac-net
+Group=almanac-net
+ReadWritePaths=/run/almanac
 ExecStart=/opt/almanac/feed.sh
 Restart=always
 RestartSec=30

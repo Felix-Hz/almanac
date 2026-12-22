@@ -13,7 +13,7 @@ LVGL_CFLAGS := -std=gnu11 $(OPT) -w
 LVGL_SRC := $(shell find $(LVGL_DIR)/src -name '*.c')
 LVGL_OBJ := $(patsubst $(LVGL_DIR)/%.c,$(BUILD)/lvgl/%.o,$(LVGL_SRC))
 
-UI_SRC := src/theme.c src/icon.c src/widgets.c src/modal.c src/shell.c src/pages.c $(wildcard src/pages/*.c)
+UI_SRC := src/theme.c src/icon.c src/widgets.c src/modal.c src/launcher.c src/shell.c src/pages.c $(wildcard src/pages/*.c)
 DATA_SRC := $(wildcard src/data/*.c) src/platform/touch_map.c
 FONT_SRC := $(wildcard src/fonts/*.c)
 UI_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(UI_SRC) $(DATA_SRC))

@@ -89,3 +89,34 @@ int source_router_errors(router_error_t *out, size_t max)
 {
     COPY(errors, out, max);
 }
+
+int source_weather(weather_t *out)
+{
+    *out = (weather_t){
+        .has_current = true,
+        .temp_c = 18.5,
+        .code = 2,
+        .day_count = 7,
+        .days = {{2026, 12, 22, 2, 23.3, 14.7, 10},
+                 {2026, 12, 23, 45, 21.2, 13.5, 0},
+                 {2026, 12, 24, 3, 22.6, 16.8, 6},
+                 {2026, 12, 25, 0, 26.5, 17.6, 0},
+                 {2026, 12, 26, 61, 22.9, 18.2, 72},
+                 {2026, 12, 27, 80, 23.3, 17.9, 45},
+                 {2026, 12, 28, 95, 24.5, 18.1, 60}},
+    };
+    return 0;
+}
+
+static char settings_text[SETTINGS_TEXT_MAX];
+
+int source_settings_load(settings_t *out, const char *const *keys, size_t key_count)
+{
+    settings_parse(settings_text, keys, key_count, out);
+    return 0;
+}
+
+int source_settings_save(const settings_t *s, const char *const *keys, size_t key_count)
+{
+    return settings_write(s, keys, key_count, settings_text, sizeof settings_text) < 0 ? -1 : 0;
+}

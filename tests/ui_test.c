@@ -2,7 +2,9 @@
 #include "modal.h"
 #include "page.h"
 #include "platform/touch_map.h"
+#include "launcher.h"
 #include "shell.h"
+#include "source.h"
 #include "theme.h"
 
 #include <stdlib.h>
@@ -94,6 +96,36 @@ static const int32_t TAB_X[] = {46, 138, 230};
 static const int32_t DEVICES_Y = 170, ERRORS_Y = 205;
 static const int32_t NAV_Y = 296;
 static const int32_t POWER_X = 456;
+static const int32_t ALL_X = 304;
+static const int32_t CHOICE_X[] = {151, 241, 331, 420};
+static const int32_t ROTATE_Y = 54, OFF_Y = 100, PINS_Y = 146;
+enum { ROTATE_MS = 30000 };
+
+static int fake_minute;
+
+static int minute_now(void)
+{
+    return fake_minute;
+}
+
+static size_t opened = SIZE_MAX;
+
+static void record_open(size_t index)
+{
+    opened = index;
+}
+
+static void hdrag(int32_t y, int32_t x0, int32_t x1)
+{
+    finger_at(x0, y);
+    run_ms(60);
+    for (int i = 1; i <= 10; i++) {
+        finger_at(x0 + (x1 - x0) * i / 10, y);
+        run_ms(FRAME_MS * 2);
+    }
+    finger_up();
+    run_ms(600);
+}
 
 int main(void)
 {
@@ -115,7 +147,7 @@ int main(void)
     CHECK(shell_current() == 0);
 
     // Tabs select their page, through the rotated display as on the panel.
-    for (size_t i = 0; i < pages_count; i++) {
+    for (size_t i = 0; i < 3; i++) {
         tap(TAB_X[i], NAV_Y);
         CHECK(shell_current() == i);
     }
@@ -158,21 +190,21 @@ int main(void)
     CHECK(modal_title_starts("ROUTER ERRORS"));
 
     // Pages do not turn while a table is open, nor while the screen is off.
-    run_ms(SHELL_ROTATE_MS + 5000);
+    run_ms(ROTATE_MS + 5000);
     CHECK(modal_is_open() && shell_current() == 2);
     tap(440, 22);
     tap(POWER_X, NAV_Y);
-    run_ms(SHELL_ROTATE_MS + 5000);
+    run_ms(ROTATE_MS + 5000);
     CHECK(shell_is_off() && shell_current() == 2);
     tap(240, 160);
     CHECK(!shell_is_off());
 
     // Pages turn after 30 s without a touch, and a touch postpones it.
-    run_ms(SHELL_ROTATE_MS - 10000);
+    run_ms(ROTATE_MS - 10000);
     tap(240, 120);
     run_ms(15000);
     CHECK(shell_current() == 2);
-    run_ms(SHELL_ROTATE_MS);
+    run_ms(ROTATE_MS);
     CHECK(shell_current() == 0);
 
     // A tap that starts and ends between two polls still selects the tab.
@@ -180,6 +212,114 @@ int main(void)
     finger_up();
     run_ms(100);
     CHECK(shell_current() == 1);
+
+    // The weather block opens the forecast.
+    tap(TAB_X[0], NAV_Y);
+    tap(400, 80);
+    CHECK(modal_title_starts("AUCKLAND FORECAST"));
+    tap(440, 22);
+
+    // All opens the launcher, and its tiles open pages that have no tab.
+    tap(ALL_X, NAV_Y);
+    CHECK(shell_current() == SHELL_LAUNCHER);
+    tap(408, 75);
+    CHECK(shell_current() == 3);
+
+    // Settings: rotation off holds the page; 15 s turns to the next pinned page.
+    tap(CHOICE_X[0], ROTATE_Y);
+    CHECK(shell_settings()->rotate_s == 0);
+    run_ms(ROTATE_MS * 2);
+    CHECK(shell_current() == 3);
+    tap(CHOICE_X[1], ROTATE_Y);
+    CHECK(shell_settings()->rotate_s == 15);
+    run_ms(16000);
+    CHECK(shell_current() == 0);
+
+    // Pinning Settings gives it a tab; the bar then fits four.
+    tap(ALL_X, NAV_Y);
+    tap(408, 75);
+    tap(CHOICE_X[3], PINS_Y);
+    CHECK(shell_settings()->pinned == 0xF);
+    tap(47, NAV_Y);
+    CHECK(shell_current() == 0);
+    tap(329, NAV_Y);
+    CHECK(shell_current() == 3);
+
+    // The last page on the bar cannot be unpinned, and a fifth is refused.
+    tap(CHOICE_X[0], PINS_Y);
+    tap(CHOICE_X[1], PINS_Y);
+    tap(CHOICE_X[2], PINS_Y);
+    CHECK(shell_settings()->pinned == 0x8);
+    tap(CHOICE_X[3], PINS_Y);
+    CHECK(shell_settings()->pinned == 0x8);
+    tap(CHOICE_X[0], PINS_Y);
+    tap(CHOICE_X[1], PINS_Y);
+    tap(CHOICE_X[2], PINS_Y);
+    tap(CHOICE_X[3], PINS_Y);
+    CHECK(shell_settings()->pinned == 0x7);
+
+    // What Settings shows is what was saved.
+    tap(CHOICE_X[2], OFF_Y);
+    static const char *const keys[] = {"today", "system", "network", "settings"};
+    settings_t saved;
+    source_settings_load(&saved, keys, 4);
+    CHECK(saved.rotate_s == 15 && saved.pinned == 0x7);
+    CHECK(saved.off_start_min == 23 * 60 && saved.off_end_min == 7 * 60);
+
+    // In the off window the screen sleeps after a minute idle, a tap wakes it for another
+    // minute, and it wakes by itself when the window ends.
+    settings_t s = saved;
+    s.rotate_s = 0;
+    CHECK(shell_apply_settings(&s) == 0);
+    shell_set_minute_source(minute_now);
+    fake_minute = 12 * 60;
+    run_ms(SHELL_IDLE_OFF_MS + 2000);
+    CHECK(!shell_is_off());
+    fake_minute = 23 * 60 + 5;
+    run_ms(SHELL_IDLE_OFF_MS / 2);
+    CHECK(shell_is_off());
+    tap(240, 160);
+    CHECK(!shell_is_off());
+    run_ms(SHELL_IDLE_OFF_MS / 2);
+    CHECK(!shell_is_off());
+    run_ms(SHELL_IDLE_OFF_MS / 2 + 2000);
+    CHECK(shell_is_off());
+    fake_minute = 7 * 60;
+    run_ms(2000);
+    CHECK(!shell_is_off());
+    // Power off by hand stays off when the window ends.
+    tap(240, 160);
+    fake_minute = 23 * 60 + 5;
+    run_ms(2000);
+    CHECK(!shell_is_off());
+    tap(POWER_X, NAV_Y);
+    CHECK(shell_is_off());
+    fake_minute = 7 * 60;
+    run_ms(2000);
+    CHECK(shell_is_off());
+    tap(240, 160);
+
+    // With more pages than fit, the launcher swipes to the next screen of tiles.
+    static launcher_entry_t many[10];
+    for (size_t i = 0; i < 10; i++) {
+        many[i] = (launcher_entry_t){"Page", &ICON_ALL};
+    }
+    lv_obj_t *main_screen = lv_screen_active();
+    lv_obj_t *scr = lv_obj_create(NULL);
+    lv_obj_set_style_pad_all(scr, 0, 0);
+    lv_obj_set_flex_flow(scr, LV_FLEX_FLOW_COLUMN);
+    lv_screen_load(scr);
+    lv_obj_t *launcher = launcher_create(scr, many, 10, record_open);
+    run_ms(100);
+    CHECK(launcher_screen(launcher) == 0);
+    hdrag(150, 420, 60);
+    CHECK(launcher_screen(launcher) == 1);
+    CHECK(opened == SIZE_MAX);
+    tap(60, 80);
+    CHECK(opened == 8);
+    hdrag(150, 60, 420);
+    CHECK(launcher_screen(launcher) == 0);
+    lv_screen_load(main_screen);
 
     return CHECK_DONE();
 }

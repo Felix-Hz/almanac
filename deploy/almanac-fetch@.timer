@@ -1,0 +1,11 @@
+[Unit]
+Description=almanac fetch %i every 30 minutes
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=30min
+RandomizedDelaySec=60
+Persistent=false
+
+[Install]
+WantedBy=timers.target

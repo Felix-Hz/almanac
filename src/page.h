@@ -13,6 +13,7 @@ typedef struct {
 } page_detail_t;
 
 typedef struct {
+    const char *key;
     const char *name;
     const icon_t *icon;
     void (*build)(lv_obj_t *page);
@@ -22,7 +23,7 @@ typedef struct {
     size_t details_count;
 } page_t;
 
-extern const page_t page_today, page_system, page_network;
+extern const page_t page_today, page_system, page_network, page_settings;
 
 extern const page_t *const pages[];
 extern const size_t pages_count;

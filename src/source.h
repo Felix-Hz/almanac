@@ -3,8 +3,10 @@
 
 #include "data/lists.h"
 #include "data/network.h"
+#include "data/settings.h"
 #include "data/system.h"
 #include "data/today.h"
+#include "data/weather.h"
 
 #include <stddef.h>
 
@@ -15,5 +17,9 @@ int source_network(network_input_t *in);
 int source_upgrades(upgrade_t *out, size_t max);
 int source_devices(device_t *out, size_t max);
 int source_router_errors(router_error_t *out, size_t max);
+int source_weather(weather_t *out);
+
+int source_settings_load(settings_t *out, const char *const *keys, size_t key_count);
+int source_settings_save(const settings_t *s, const char *const *keys, size_t key_count);
 
 #endif

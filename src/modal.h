@@ -18,6 +18,7 @@ typedef struct {
 
 lv_obj_t *modal_open(const modal_spec_t *spec, int rows);
 void modal_add_row(lv_obj_t *body, const modal_spec_t *spec, const char *const cells[]);
+void modal_add_note(lv_obj_t *body, const char *text);
 void modal_close(void);
 bool modal_is_open(void);
 

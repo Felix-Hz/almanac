@@ -50,7 +50,11 @@ lv_obj_t *widget_page_header(lv_obj_t *page, int number, const char *title, cons
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     char left[48];
-    snprintf(left, sizeof left, "[ %02d ] %s", number, title);
+    if (number > 0) {
+        snprintf(left, sizeof left, "[ %02d ] %s", number, title);
+    } else {
+        snprintf(left, sizeof left, "%s", title);
+    }
     theme_text(row, TEXT_EYEBROW, left);
     if (aside == NULL) {
         return row;
@@ -243,4 +247,54 @@ lv_obj_t *widget_list_row(lv_obj_t *list, const char *label, widget_action_t act
         theme_text(row, TEXT_LINK, CHEVRON);
     }
     return value;
+}
+
+enum { CHOICE_HEIGHT = 36 };
+
+static void choice_clicked(lv_event_t *e)
+{
+    lv_obj_t *button = lv_event_get_current_target_obj(e);
+    lv_obj_t *group = lv_obj_get_parent(button);
+    widget_choice_t cb = (widget_choice_t)lv_event_get_user_data(e);
+    cb(group, (size_t)(uintptr_t)lv_obj_get_user_data(button));
+}
+
+lv_obj_t *widget_choice(lv_obj_t *parent, const char *const *labels, size_t n, widget_choice_t cb)
+{
+    lv_obj_t *group = theme_box(parent);
+    lv_obj_set_height(group, CHOICE_HEIGHT);
+    lv_obj_set_flex_grow(group, 1);
+    lv_obj_set_flex_flow(group, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(group, 6, 0);
+    const theme_palette_t *p = theme_palette();
+    for (size_t i = 0; i < n; i++) {
+        lv_obj_t *b = theme_box(group);
+        lv_obj_set_height(b, lv_pct(100));
+        lv_obj_set_flex_grow(b, 1);
+        lv_obj_set_clickable(b, true);
+        lv_obj_set_user_data(b, (void *)(uintptr_t)i);
+        lv_obj_set_style_radius(b, 4, 0);
+        lv_obj_set_style_border_width(b, 1, 0);
+        lv_obj_set_style_border_color(b, p->rule, 0);
+        lv_obj_set_style_text_color(b, p->ink3, 0);
+        lv_obj_add_style(b, &theme_styles()->pressed, LV_STATE_PRESSED);
+        lv_obj_set_style_bg_color(b, p->tint, LV_STATE_CHECKED);
+        lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_CHECKED);
+        lv_obj_set_style_border_color(b, p->accent, LV_STATE_CHECKED);
+        lv_obj_set_style_text_color(b, p->accent, LV_STATE_CHECKED);
+        lv_obj_t *label = lv_label_create(b);
+        lv_label_set_text(label, labels[i]);
+        lv_obj_center(label);
+        lv_obj_add_event_cb(b, choice_clicked, LV_EVENT_CLICKED, (void *)cb);
+    }
+    return group;
+}
+
+void widget_choice_set(lv_obj_t *group, uint32_t checked)
+{
+    uint32_t n = lv_obj_get_child_count(group);
+    for (uint32_t i = 0; i < n && i < 32; i++) {
+        lv_obj_set_state(lv_obj_get_child(group, (int32_t)i), LV_STATE_CHECKED,
+                         (checked & (1u << i)) != 0);
+    }
 }

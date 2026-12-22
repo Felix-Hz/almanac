@@ -94,6 +94,7 @@ static void network_build(lv_obj_t *page)
 static const page_detail_t details[] = {{"devices", open_devices}, {"errors", open_errors}};
 
 const page_t page_network = {
+    .key = "network",
     .name = "Network",
     .icon = &ICON_NETWORK,
     .build = network_build,

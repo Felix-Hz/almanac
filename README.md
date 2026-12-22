@@ -10,9 +10,12 @@ almanac runs on a Raspberry Pi 3 with a 480 by 320 SPI touch panel. It draws pag
 
 | Page    | Shows |
 |---------|-------|
-| Today   | Time, date, ISO week, packages upgraded this week (tap for the list), uptime |
+| Today   | Time, date, Auckland weather (tap for 7 days), ISO week, packages upgraded this week (tap for the list), uptime |
 | System  | CPU temperature with a 10-minute trend, load, memory, power |
 | Network | Internet status, signal, devices connected, router errors, throughput |
+| Settings | Auto-rotate interval, screen-off hours, which pages are on the bar |
+
+The grid tab on the bar opens All, a launcher with every page. Up to four pages can be pinned to the bar; auto-rotate cycles the pinned ones.
 
 ## Development
 
@@ -40,6 +43,14 @@ Copy `deploy/` to the Pi and run `sudo sh deploy/install.sh` once. It creates an
 - `almanac-update.timer` runs `update.sh` daily at about 05:15 NZ time. It downloads the latest release, checks its SHA-256, runs `--selftest` as `almanac`, switches the `current` link, and rolls back if the service does not stay up. A release that fails is not tried again.
 
 Releases are built by the `release` workflow when a `v*` tag is pushed, with a build attestation (`gh attestation verify almanac-aarch64 --repo Felix-Hz/almanac`).
+
+## Fetched data
+
+Data from the internet comes through one reusable fetcher, so the app itself keeps no network access. `deploy/fetch.d/{name}.conf` names an HTTPS `URL` and a `MAX_BYTES` cap; `almanac-fetch@{name}.timer` runs `fetch.sh {name}` every 30 minutes as the `almanac-net` user and replaces `/run/almanac/{name}` whole. To add a source, add a `.conf`, re-run the installer, and read the file in `source_live.c` with an age limit. Weather is the first source: Auckland from [Open-Meteo](https://open-meteo.com) (CC BY 4.0), shown as unavailable when older than 3 hours.
+
+## Storage
+
+Nothing grows on the SD card. Fetched data and the router feed live in `/run/almanac`, which is RAM, each file overwritten in place and capped in size. Settings are one file of about 60 bytes in `/var/lib/almanac`, written only when you change something. Logs go to the journal, which is capped at 50 MB. The updater keeps two releases.
 
 ## Router feed
 

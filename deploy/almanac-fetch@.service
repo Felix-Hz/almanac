@@ -1,0 +1,36 @@
+[Unit]
+Description=almanac fetch %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=almanac-net
+Group=almanac-net
+ExecStart=/opt/almanac/fetch.sh %i
+TimeoutStartSec=90
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/run/almanac
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=32M

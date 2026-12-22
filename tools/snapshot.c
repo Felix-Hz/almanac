@@ -79,5 +79,7 @@ int main(int argc, char **argv)
             modal_close();
         }
     }
+    shell_show_launcher();
+    failed |= capture(disp, dir, "All", NULL);
     return failed;
 }

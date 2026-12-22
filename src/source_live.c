@@ -2,6 +2,8 @@
 
 #include "data/apt.h"
 #include "data/feed.h"
+#include "data/settings.h"
+#include "data/weather.h"
 #include "data/proc.h"
 
 #include <errno.h>
@@ -18,11 +20,16 @@ enum {
     FEED_MAX = 16384,
     ALIASES_MAX = 4096,
     FEED_STALE_S = 180,
+    WEATHER_MAX = 8192,
+    WEATHER_STALE_S = 3 * 3600,
 };
 
 static int read_text(const char *path, char *buf, size_t n);
 
-#define FEED_PATH "/run/almanac/feed"
+#define RUN_DIR "/run/almanac/"
+#define FEED_PATH RUN_DIR "feed"
+#define WEATHER_PATH RUN_DIR "weather"
+#define SETTINGS_PATH "/var/lib/almanac/settings"
 #define ALIASES_PATH "/etc/almanac/devices.conf"
 
 static struct {
@@ -32,14 +39,26 @@ static struct {
     double down_bps, up_bps;
 } feed;
 
-static void feed_refresh(void)
+// Returns 1 when the file changed since *mtime, 0 when unchanged, negative when missing or stale.
+static int fetched_changed(const char *path, time_t max_age_s, time_t *mtime)
 {
     struct stat st;
-    if (stat(FEED_PATH, &st) != 0 || time(NULL) - st.st_mtime > FEED_STALE_S) {
-        feed.valid = false;
-        return;
+    if (stat(path, &st) != 0 || time(NULL) - st.st_mtime > max_age_s) {
+        return -1;
     }
-    if (feed.valid && st.st_mtime == feed.mtime) {
+    if (st.st_mtime == *mtime) {
+        return 0;
+    }
+    *mtime = st.st_mtime;
+    return 1;
+}
+
+static void feed_refresh(void)
+{
+    time_t seen = feed.valid ? feed.mtime : 0;
+    int changed = fetched_changed(FEED_PATH, FEED_STALE_S, &seen);
+    if (changed <= 0) {
+        feed.valid = feed.valid && changed == 0;
         return;
     }
     static char text[FEED_MAX], aliases[ALIASES_MAX];
@@ -54,8 +73,64 @@ static void feed_refresh(void)
     feed.down_bps = paired ? feed_rate(feed.now.rx_bytes, next.rx_bytes, dt) : -1;
     feed.up_bps = paired ? feed_rate(feed.now.tx_bytes, next.tx_bytes, dt) : -1;
     feed.now = next;
-    feed.mtime = st.st_mtime;
+    feed.mtime = seen;
     feed.valid = true;
+}
+
+static struct {
+    weather_t now;
+    time_t mtime;
+    bool valid;
+} weather;
+
+int source_weather(weather_t *out)
+{
+    time_t seen = weather.valid ? weather.mtime : 0;
+    int changed = fetched_changed(WEATHER_PATH, WEATHER_STALE_S, &seen);
+    if (changed > 0) {
+        static char text[WEATHER_MAX];
+        weather.valid = read_text(WEATHER_PATH, text, sizeof text) == 0 &&
+                        weather_parse_csv(text, &weather.now) == 0;
+        weather.mtime = seen;
+    } else if (changed < 0) {
+        weather.valid = false;
+    }
+    if (!weather.valid) {
+        *out = (weather_t){.code = WEATHER_UNKNOWN};
+        return -1;
+    }
+    *out = weather.now;
+    return 0;
+}
+
+int source_settings_load(settings_t *out, const char *const *keys, size_t key_count)
+{
+    char text[SETTINGS_TEXT_MAX];
+    int err = read_text(SETTINGS_PATH, text, sizeof text);
+    settings_parse(err == 0 ? text : NULL, keys, key_count, out);
+    return err;
+}
+
+int source_settings_save(const settings_t *s, const char *const *keys, size_t key_count)
+{
+    char text[SETTINGS_TEXT_MAX];
+    int len = settings_write(s, keys, key_count, text, sizeof text);
+    if (len < 0) {
+        return len;
+    }
+    FILE *f = fopen(SETTINGS_PATH ".tmp", "we");
+    if (f == NULL) {
+        return -errno;
+    }
+    bool ok = fwrite(text, 1, (size_t)len, f) == (size_t)len && fflush(f) == 0 &&
+              fsync(fileno(f)) == 0;
+    ok = fclose(f) == 0 && ok;
+    if (!ok || rename(SETTINGS_PATH ".tmp", SETTINGS_PATH) != 0) {
+        int err = -errno;
+        unlink(SETTINGS_PATH ".tmp");
+        return err != 0 ? err : -EIO;
+    }
+    return 0;
 }
 
 #define APT_HISTORY "/var/log/apt/history.log"

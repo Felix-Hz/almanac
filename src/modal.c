@@ -100,3 +100,9 @@ bool modal_is_open(void)
 {
     return overlay != NULL;
 }
+
+void modal_add_note(lv_obj_t *body, const char *text)
+{
+    lv_obj_t *note = theme_text(body, TEXT_EYEBROW, text);
+    lv_obj_set_style_margin_top(note, THEME_GAP, 0);
+}
