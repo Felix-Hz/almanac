@@ -1,6 +1,7 @@
 #include "source.h"
 
 #include "data/apt.h"
+#include "data/feed.h"
 #include "data/proc.h"
 
 #include <errno.h>
@@ -14,7 +15,48 @@ enum {
     HISTORY_STEP_S = 20,
     UPGRADE_WINDOW_S = 7 * 24 * 3600,
     UPGRADE_RECHECK_S = 3600,
+    FEED_MAX = 16384,
+    ALIASES_MAX = 4096,
+    FEED_STALE_S = 180,
 };
+
+static int read_text(const char *path, char *buf, size_t n);
+
+#define FEED_PATH "/run/almanac/feed"
+#define ALIASES_PATH "/etc/almanac/devices.conf"
+
+static struct {
+    feed_t now;
+    time_t mtime;
+    bool valid;
+    double down_bps, up_bps;
+} feed;
+
+static void feed_refresh(void)
+{
+    struct stat st;
+    if (stat(FEED_PATH, &st) != 0 || time(NULL) - st.st_mtime > FEED_STALE_S) {
+        feed.valid = false;
+        return;
+    }
+    if (feed.valid && st.st_mtime == feed.mtime) {
+        return;
+    }
+    static char text[FEED_MAX], aliases[ALIASES_MAX];
+    static feed_t next;
+    const char *names = read_text(ALIASES_PATH, aliases, sizeof aliases) == 0 ? aliases : NULL;
+    if (read_text(FEED_PATH, text, sizeof text) != 0 || feed_parse(text, names, &next) != 0) {
+        feed.valid = false;
+        return;
+    }
+    bool paired = feed.valid && feed.now.has_wan && next.has_wan;
+    double dt = (double)(next.time - feed.now.time);
+    feed.down_bps = paired ? feed_rate(feed.now.rx_bytes, next.rx_bytes, dt) : -1;
+    feed.up_bps = paired ? feed_rate(feed.now.tx_bytes, next.tx_bytes, dt) : -1;
+    feed.now = next;
+    feed.mtime = st.st_mtime;
+    feed.valid = true;
+}
 
 #define APT_HISTORY "/var/log/apt/history.log"
 
@@ -163,6 +205,16 @@ int source_network(network_input_t *in)
     if (read_text("/proc/net/wireless", buf, sizeof buf) == 0) {
         proc_parse_wireless(buf, "wlan0", &in->signal_dbm);
     }
+    feed_refresh();
+    if (feed.valid) {
+        in->online = feed.now.online;
+        in->latency_ms = feed.now.latency_ms;
+        in->checked = feed.now.time;
+        in->devices = (int)feed.now.device_count;
+        in->router_errors = (int)feed.now.error_count;
+        in->down_bps = feed.down_bps;
+        in->up_bps = feed.up_bps;
+    }
     return 0;
 }
 
@@ -176,14 +228,16 @@ int source_upgrades(upgrade_t *out, size_t max)
 
 int source_devices(device_t *out, size_t max)
 {
-    (void)out;
-    (void)max;
-    return 0;
+    feed_refresh();
+    size_t n = !feed.valid ? 0 : feed.now.device_count < max ? feed.now.device_count : max;
+    memcpy(out, feed.now.devices, n * sizeof *out);
+    return (int)n;
 }
 
 int source_router_errors(router_error_t *out, size_t max)
 {
-    (void)out;
-    (void)max;
-    return 0;
+    feed_refresh();
+    size_t n = !feed.valid ? 0 : feed.now.error_count < max ? feed.now.error_count : max;
+    memcpy(out, feed.now.errors, n * sizeof *out);
+    return (int)n;
 }

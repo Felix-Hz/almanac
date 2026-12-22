@@ -1,0 +1,13 @@
+#!/bin/sh
+# Read-only status for almanac on pi3, run as the forced command of its router key.
+set -u
+echo "time $(date +%s)"
+echo "wan $(cat /sys/class/net/wan/statistics/rx_bytes) $(cat /sys/class/net/wan/statistics/tx_bytes)"
+ms=$(ping -c1 -W2 1.1.1.1 2>/dev/null | sed -n 's/.*time=\([0-9.]*\) ms.*/\1/p')
+echo "online ${ms:--}"
+for i in phy0-ap0 phy1-ap0; do
+    band=$(iwinfo "$i" info 2>/dev/null | sed -n 's/.*Channel: [0-9]* (\([0-9]\)\..*/\1/p')
+    iwinfo "$i" assoclist 2>/dev/null | awk -v b="${band:-?}" '/^([0-9A-F][0-9A-F]:){5}/ { print "sta", b, $1, $2 }'
+done
+awk '{ print "lease", toupper($2), $3, $4 }' /tmp/dhcp.leases
+logread | grep -E '\.(err|crit|alert|emerg) ' | tail -n 32 | awk '{ m = ""; for (i = 7; i <= NF; i++) m = m (i > 7 ? " " : "") $i; print "err", substr($4, 1, 5), m }'

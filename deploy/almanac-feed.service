@@ -1,0 +1,39 @@
+[Unit]
+Description=almanac router feed
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=almanac-feed
+Group=almanac-feed
+RuntimeDirectory=almanac
+RuntimeDirectoryMode=0755
+ExecStart=/opt/almanac/feed.sh
+Restart=always
+RestartSec=30
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=192.168.10.1
+MemoryMax=32M
+
+[Install]
+WantedBy=multi-user.target

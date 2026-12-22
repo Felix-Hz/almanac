@@ -41,6 +41,16 @@ Copy `deploy/` to the Pi and run `sudo sh deploy/install.sh` once. It creates an
 
 Releases are built by the `release` workflow when a `v*` tag is pushed, with a build attestation (`gh attestation verify almanac-aarch64 --repo Felix-Hz/almanac`).
 
+## Router feed
+
+Network figures come from the router over SSH, through one fixed read-only command, `deploy/router/almanac-feed`. The installer makes the Pi's key; to switch the feed on:
+
+1. Copy `deploy/router/almanac-feed` to the router as `/usr/libexec/almanac-feed`, mode 755.
+2. Add the Pi's `/etc/almanac/router_key.pub` to the router's `/etc/dropbear/authorized_keys`, prefixed with `no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty,command="/usr/libexec/almanac-feed" `.
+3. On the Pi: `ssh-keyscan -t ed25519 192.168.10.1 | sudo tee /etc/almanac/router_known_hosts`, check the fingerprint, then `sudo systemctl enable --now almanac-feed`.
+
+Name devices in `/etc/almanac/devices.conf`, one `MAC name` per line. Without a name there, a device shows its DHCP host name, or "Private device" for a randomised MAC.
+
 ## Running by hand
 
 ```sh
