@@ -1,12 +1,66 @@
 #include "source.h"
 
+#include "data/apt.h"
 #include "data/proc.h"
 
 #include <errno.h>
 #include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
-enum { READ_MAX = 4096, HISTORY_STEP_S = 20 };
+enum {
+    READ_MAX = 4096,
+    HISTORY_STEP_S = 20,
+    UPGRADE_WINDOW_S = 7 * 24 * 3600,
+    UPGRADE_RECHECK_S = 3600,
+};
+
+#define APT_HISTORY "/var/log/apt/history.log"
+
+static struct {
+    upgrade_t list[UPGRADES_MAX];
+    size_t count;
+    int total;
+    time_t mtime, computed;
+    off_t size;
+    bool valid;
+} upgrades;
+
+static void upgrades_refresh(time_t now)
+{
+    struct stat st;
+    if (stat(APT_HISTORY, &st) != 0) {
+        upgrades.valid = errno == ENOENT;
+        upgrades.count = 0;
+        upgrades.total = 0;
+        return;
+    }
+    if (upgrades.valid && st.st_mtime == upgrades.mtime && st.st_size == upgrades.size &&
+        now - upgrades.computed < UPGRADE_RECHECK_S) {
+        return;
+    }
+    FILE *f = fopen(APT_HISTORY, "re");
+    if (f == NULL) {
+        upgrades.valid = false;
+        return;
+    }
+    apt_history_t parser;
+    apt_history_init(&parser, now - UPGRADE_WINDOW_S, upgrades.list, UPGRADES_MAX);
+    char buf[READ_MAX];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) {
+        apt_history_feed(&parser, buf, n);
+    }
+    apt_history_finish(&parser);
+    upgrades.valid = !ferror(f);
+    fclose(f);
+    upgrades.count = parser.count;
+    upgrades.total = parser.total;
+    upgrades.mtime = st.st_mtime;
+    upgrades.size = st.st_size;
+    upgrades.computed = now;
+}
 
 static int read_text(const char *path, char *buf, size_t n)
 {
@@ -33,8 +87,15 @@ static long read_uptime(void)
 
 int source_today(today_input_t *in)
 {
-    *in = (today_input_t){.now = time(NULL), .uptime_s = read_uptime(), .upgraded = -1};
-    return in->now == (time_t)-1 ? -errno : 0;
+    time_t now = time(NULL);
+    if (now == (time_t)-1) {
+        return -errno;
+    }
+    upgrades_refresh(now);
+    *in = (today_input_t){.now = now,
+                          .uptime_s = read_uptime(),
+                          .upgraded = upgrades.valid ? upgrades.total : -1};
+    return 0;
 }
 
 static struct {
@@ -107,9 +168,10 @@ int source_network(network_input_t *in)
 
 int source_upgrades(upgrade_t *out, size_t max)
 {
-    (void)out;
-    (void)max;
-    return 0;
+    upgrades_refresh(time(NULL));
+    size_t n = upgrades.count < max ? upgrades.count : max;
+    memcpy(out, upgrades.list, n * sizeof *out);
+    return (int)n;
 }
 
 int source_devices(device_t *out, size_t max)

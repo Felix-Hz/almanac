@@ -1,0 +1,43 @@
+[Unit]
+Description=almanac touchscreen dashboard
+After=systemd-udev-settle.service
+
+[Service]
+User=almanac
+Group=almanac
+SupplementaryGroups=video input
+ExecStartPre=+/opt/almanac/console.sh off
+ExecStart=/opt/almanac/current/almanac
+ExecStopPost=+/opt/almanac/console.sh on
+Restart=always
+RestartSec=5
+
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+DevicePolicy=closed
+DeviceAllow=/dev/fb1 rw
+DeviceAllow=char-input r
+MemoryMax=48M
+TasksMax=4
+
+[Install]
+WantedBy=multi-user.target

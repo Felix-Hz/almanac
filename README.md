@@ -29,7 +29,16 @@ Everything builds in a pinned container, so the only requirement is Docker and a
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how the code is laid out and how to add a page.
 
-## Running on the Pi
+## Install on the Pi
+
+Copy `deploy/` to the Pi and run `sudo sh deploy/install.sh` once. It creates an `almanac` system user, installs the latest release under `/opt/almanac`, and enables two units:
+
+- `almanac.service` runs the dashboard as `almanac` with no network, a read-only system, access to only the framebuffer and input devices, and a 48 MB memory cap. It unbinds the text console from the panel while it runs.
+- `almanac-update.timer` runs `update.sh` daily at about 05:15 NZ time. It downloads the latest release, checks its SHA-256, runs `--selftest` as `almanac`, switches the `current` link, and rolls back if the service does not stay up. A release that fails is not tried again.
+
+Releases are built by the `release` workflow when a `v*` tag is pushed, with a build attestation (`gh attestation verify almanac-aarch64 --repo Felix-Hz/almanac`).
+
+## Running by hand
 
 ```sh
 almanac [--fb /dev/fb1] [--touch /dev/input/event0] [--rotate 90|270]

@@ -46,12 +46,15 @@ $(BUILD)/snapshot: $(UI_OBJ) $(FONT_OBJ) $(BUILD)/src/source_example.o $(BUILD)/
 
 $(BUILD)/almanac: $(UI_OBJ) $(FONT_OBJ) $(BUILD)/src/source_live.o $(BUILD)/src/main.o \
                   $(BUILD)/src/platform/touch.o $(BUILD)/liblvgl.a
-	$(CC) $(OPT) -static -o $@ $^ -lm
+	$(CC) $(OPT) $(LDFLAGS) -static -o $@ $^ -lm
+
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+$(BUILD)/src/main.o: CPPFLAGS += -DALMANAC_VERSION='"$(VERSION)"'
 
 PI_CC := zig cc -target aarch64-linux-musl
 pi:
 	ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/build/zig ZIG_LOCAL_CACHE_DIR=$(CURDIR)/build/zig \
-	$(MAKE) BUILD=build/pi CC="$(PI_CC)" OPT="-O2" build/pi/almanac
+	$(MAKE) BUILD=build/pi CC="$(PI_CC)" OPT="-O2" LDFLAGS="-s" build/pi/almanac
 	@ls -l build/pi/almanac
 
 snapshots: $(BUILD)/snapshot
