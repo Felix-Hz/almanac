@@ -7,6 +7,7 @@
 #include "data/proc.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -22,6 +23,7 @@ enum {
     FEED_STALE_S = 180,
     WEATHER_MAX = 8192,
     WEATHER_STALE_S = 3 * 3600,
+    UPDATE_STATUS_MAX = 128,
 };
 
 static int read_text(const char *path, char *buf, size_t n);
@@ -29,7 +31,10 @@ static int read_text(const char *path, char *buf, size_t n);
 #define RUN_DIR "/run/almanac/"
 #define FEED_PATH RUN_DIR "feed"
 #define WEATHER_PATH RUN_DIR "weather"
-#define SETTINGS_PATH "/var/lib/almanac/settings"
+#define UPDATE_STATUS_PATH RUN_DIR "update"
+#define STATE_DIR "/var/lib/almanac/"
+#define SETTINGS_PATH STATE_DIR "settings"
+#define UPDATE_REQUEST_PATH STATE_DIR "update-request"
 #define ALIASES_PATH "/etc/almanac/devices.conf"
 
 static struct {
@@ -131,6 +136,46 @@ int source_settings_save(const settings_t *s, const char *const *keys, size_t ke
         return err != 0 ? err : -EIO;
     }
     return 0;
+}
+
+// almanac-update.path starts the root updater when this file is closed after a write.
+int source_update_request(void)
+{
+    int fd = open(UPDATE_REQUEST_PATH, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    if (fd < 0) {
+        return -errno;
+    }
+    char text[24];
+    int len = snprintf(text, sizeof text, "%lld\n", (long long)time(NULL));
+    int err = write(fd, text, (size_t)len) == len ? 0 : -EIO;
+    if (close(fd) != 0 && err == 0) {
+        err = -errno;
+    }
+    return err;
+}
+
+int source_update_status(update_status_t *out)
+{
+    static update_status_t last;
+    static time_t mtime;
+    static off_t size;
+    struct stat st;
+    if (stat(UPDATE_STATUS_PATH, &st) != 0) {
+        *out = last = (update_status_t){.state = UPDATE_NONE};
+        mtime = 0;
+        return -1;
+    }
+    if (st.st_mtime != mtime || st.st_size != size) {
+        char text[UPDATE_STATUS_MAX];
+        if (read_text(UPDATE_STATUS_PATH, text, sizeof text) != 0 ||
+            update_status_parse(text, &last) != 0) {
+            last = (update_status_t){.state = UPDATE_NONE};
+        }
+        mtime = st.st_mtime;
+        size = st.st_size;
+    }
+    *out = last;
+    return last.state == UPDATE_NONE ? -1 : 0;
 }
 
 #define APT_HISTORY "/var/log/apt/history.log"

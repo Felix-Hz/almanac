@@ -11,6 +11,7 @@ typedef struct {
     int rotate_s;
     int off_start_min, off_end_min;
     uint32_t pinned;
+    bool flipped;
 } settings_t;
 
 settings_t settings_defaults(void);

@@ -13,7 +13,7 @@ LVGL_CFLAGS := -std=gnu11 $(OPT) -w
 LVGL_SRC := $(shell find $(LVGL_DIR)/src -name '*.c')
 LVGL_OBJ := $(patsubst $(LVGL_DIR)/%.c,$(BUILD)/lvgl/%.o,$(LVGL_SRC))
 
-UI_SRC := src/theme.c src/icon.c src/widgets.c src/modal.c src/launcher.c src/shell.c src/pages.c $(wildcard src/pages/*.c)
+UI_SRC := src/version.c src/theme.c src/icon.c src/widgets.c src/modal.c src/launcher.c src/shell.c src/pages.c $(wildcard src/pages/*.c)
 DATA_SRC := $(wildcard src/data/*.c) src/platform/touch_map.c
 FONT_SRC := $(wildcard src/fonts/*.c)
 UI_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(UI_SRC) $(DATA_SRC))
@@ -50,7 +50,7 @@ $(BUILD)/almanac: $(UI_OBJ) $(FONT_OBJ) $(BUILD)/src/source_live.o $(BUILD)/src/
 	$(CC) $(OPT) $(LDFLAGS) -static -o $@ $^ -lm
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-$(BUILD)/src/main.o: CPPFLAGS += -DALMANAC_VERSION='"$(VERSION)"'
+$(BUILD)/src/version.o: CPPFLAGS += -DALMANAC_VERSION='"$(VERSION)"'
 
 PI_CC := zig cc -target aarch64-linux-musl
 pi:

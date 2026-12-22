@@ -13,8 +13,8 @@ id almanac-net >/dev/null 2>&1 ||
 install -d -m 755 /opt/almanac /opt/almanac/releases /opt/almanac/fetch.d /etc/almanac
 install -m 755 update.sh console.sh feed.sh fetch.sh /opt/almanac/
 install -m 644 fetch.d/*.conf /opt/almanac/fetch.d/
-install -m 644 almanac.service almanac-update.service almanac-update.timer almanac-feed.service \
-    almanac-fetch@.service almanac-fetch@.timer /etc/systemd/system/
+install -m 644 almanac.service almanac-update.service almanac-update.timer almanac-update.path \
+    almanac-feed.service almanac-fetch@.service almanac-fetch@.timer /etc/systemd/system/
 install -m 644 almanac.tmpfiles /etc/tmpfiles.d/almanac.conf
 systemd-tmpfiles --create /etc/tmpfiles.d/almanac.conf
 systemctl daemon-reload
@@ -35,7 +35,7 @@ else
 fi
 
 /opt/almanac/update.sh || true
-systemctl enable --now almanac-update.timer
+systemctl enable --now almanac-update.timer almanac-update.path
 systemctl enable almanac.service
 systemctl restart almanac.service
 systemctl --no-pager --lines=5 status almanac.service

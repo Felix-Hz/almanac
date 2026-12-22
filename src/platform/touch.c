@@ -40,29 +40,13 @@ static void drain_events(void)
     }
 }
 
-static touch_rotation_t rotation_of(lv_display_t *disp)
-{
-    switch (lv_display_get_rotation(disp)) {
-    case LV_DISPLAY_ROTATION_90:
-        return TOUCH_ROT_90;
-    case LV_DISPLAY_ROTATION_180:
-        return TOUCH_ROT_180;
-    case LV_DISPLAY_ROTATION_270:
-        return TOUCH_ROT_270;
-    default:
-        return TOUCH_ROT_0;
-    }
-}
-
 static void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
 {
     drain_events();
     lv_display_t *disp = lv_indev_get_display(indev);
     int32_t w = lv_display_get_horizontal_resolution(disp);
     int32_t h = lv_display_get_vertical_resolution(disp);
-    touch_point_t screen = touch_map(&touch.opts, touch.state.raw_x, touch.state.raw_y, w, h);
-    // LVGL rotates pointer input itself, so it expects panel-native coordinates.
-    touch_point_t native = touch_to_native(rotation_of(disp), w, h, screen);
+    touch_point_t native = touch_native(&touch.opts, touch.state.raw_x, touch.state.raw_y, w, h);
     data->point.x = native.x;
     data->point.y = native.y;
     data->state = touch_state_take_pressed(&touch.state) ? LV_INDEV_STATE_PRESSED

@@ -39,5 +39,6 @@ bool touch_state_take_pressed(touch_state_t *s);
 
 touch_point_t touch_map(const touch_options_t *o, int raw_x, int raw_y, int32_t w, int32_t h);
 touch_point_t touch_to_native(touch_rotation_t r, int32_t w, int32_t h, touch_point_t p);
+touch_point_t touch_native(const touch_options_t *o, int raw_x, int raw_y, int32_t w, int32_t h);
 
 #endif

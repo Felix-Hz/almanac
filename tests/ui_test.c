@@ -14,6 +14,7 @@ enum { W = 480, H = 320, FRAME_MS = 20 };
 static uint8_t draw_buf[W * 40 * 2];
 static uint32_t now_ms;
 static touch_state_t touch;
+static bool glass_flipped;
 static const touch_options_t identity = {.x_min = 0, .x_max = W - 1, .y_min = 0, .y_max = H - 1};
 
 static uint32_t tick(void)
@@ -31,18 +32,19 @@ static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *p)
 static void read_finger(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void)indev;
-    touch_point_t screen = touch_map(&identity, touch.raw_x, touch.raw_y, W, H);
-    touch_point_t n = touch_to_native(TOUCH_ROT_90, W, H, screen);
+    touch_point_t n = touch_native(&identity, touch.raw_x, touch.raw_y, W, H);
     data->point.x = n.x;
     data->point.y = n.y;
     data->state = touch_state_take_pressed(&touch) ? LV_INDEV_STATE_PRESSED
                                                    : LV_INDEV_STATE_RELEASED;
 }
 
+// x and y are where the control appears; on a flipped screen the finger lands on the opposite
+// side of the glass from where it would in the normal orientation.
 static void finger_at(int32_t x, int32_t y)
 {
-    touch_state_abs_x(&touch, x);
-    touch_state_abs_y(&touch, y);
+    touch_state_abs_x(&touch, glass_flipped ? W - 1 - x : x);
+    touch_state_abs_y(&touch, glass_flipped ? H - 1 - y : y);
     touch_state_button(&touch, true);
     touch_state_sync(&touch);
 }
@@ -98,7 +100,8 @@ static const int32_t NAV_Y = 296;
 static const int32_t POWER_X = 456;
 static const int32_t ALL_X = 304;
 static const int32_t CHOICE_X[] = {151, 241, 331, 420};
-static const int32_t ROTATE_Y = 54, OFF_Y = 100, PINS_Y = 146;
+static const int32_t ROTATE_Y = 54, OFF_Y = 100, PINS_Y = 146, SCREEN_Y = 192, UPDATES_Y = 238;
+static const int32_t NORMAL_X = 196, FLIPPED_X = 374, CHECK_NOW_X = 374;
 enum { ROTATE_MS = 30000 };
 
 static int fake_minute;
@@ -288,7 +291,7 @@ int main(void)
     run_ms(2000);
     CHECK(!shell_is_off());
     // Power off by hand stays off when the window ends.
-    tap(240, 160);
+    tap(60, 20);
     fake_minute = 23 * 60 + 5;
     run_ms(2000);
     CHECK(!shell_is_off());
@@ -298,6 +301,48 @@ int main(void)
     run_ms(2000);
     CHECK(shell_is_off());
     tap(240, 160);
+    CHECK(shell_current() == 3 && shell_settings()->pinned == 0x7);
+
+    // Flipped turns the picture half a turn, saves, and taps follow what is on screen.
+    tap(ALL_X, NAV_Y);
+    tap(408, 75);
+    CHECK(shell_current() == 3);
+    tap(FLIPPED_X, SCREEN_Y);
+    CHECK(shell_settings()->flipped);
+    CHECK(lv_display_get_rotation(disp) == LV_DISPLAY_ROTATION_270);
+    source_settings_load(&saved, keys, 4);
+    CHECK(saved.flipped);
+    tap(TAB_X[1], NAV_Y);
+    CHECK(shell_current() == 3);
+    glass_flipped = true;
+    tap(TAB_X[1], NAV_Y);
+    CHECK(shell_current() == 1);
+    tap(ALL_X, NAV_Y);
+    tap(408, 75);
+    CHECK(shell_current() == 3);
+    tap(NORMAL_X, SCREEN_Y);
+    CHECK(!shell_settings()->flipped);
+    CHECK(lv_display_get_rotation(disp) == LV_DISPLAY_ROTATION_90);
+    glass_flipped = false;
+
+    // Check now asks the updater once; another tap within a minute does not ask again.
+    update_status_t update;
+    source_update_status(&update);
+    CHECK(update.state == UPDATE_CURRENT);
+    tap(CHECK_NOW_X, UPDATES_Y);
+    source_update_status(&update);
+    CHECK(update.state == UPDATE_CHECKING);
+    run_ms(4000);
+    source_update_status(&update);
+    CHECK(update.state == UPDATE_CURRENT);
+    tap(CHECK_NOW_X, UPDATES_Y);
+    source_update_status(&update);
+    CHECK(update.state == UPDATE_CURRENT);
+    run_ms(60000);
+    tap(CHECK_NOW_X, UPDATES_Y);
+    source_update_status(&update);
+    CHECK(update.state == UPDATE_CHECKING);
+    CHECK(shell_current() == 3 && !shell_is_off());
 
     // With more pages than fit, the launcher swipes to the next screen of tiles.
     static launcher_entry_t many[10];

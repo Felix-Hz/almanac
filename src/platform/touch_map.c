@@ -126,6 +126,12 @@ touch_point_t touch_map(const touch_options_t *o, int raw_x, int raw_y, int32_t 
     };
 }
 
+// Calibration is in the 90 degree frame and LVGL turns native points to the current rotation.
+touch_point_t touch_native(const touch_options_t *o, int raw_x, int raw_y, int32_t w, int32_t h)
+{
+    return touch_to_native(TOUCH_ROT_90, w, h, touch_map(o, raw_x, raw_y, w, h));
+}
+
 touch_point_t touch_to_native(touch_rotation_t r, int32_t w, int32_t h, touch_point_t p)
 {
     switch (r) {

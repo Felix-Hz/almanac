@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for a new almanac release when the screen asks
+
+[Path]
+PathChanged=/var/lib/almanac/update-request
+Unit=almanac-update.service
+
+[Install]
+WantedBy=paths.target

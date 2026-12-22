@@ -15,7 +15,7 @@ almanac runs on a Raspberry Pi 3 with a 480 by 320 SPI touch panel. It draws pag
 | Today   | Time, date, Auckland weather (tap for 7 days), ISO week, packages upgraded this week (tap for the list), uptime |
 | System  | CPU temperature with a 10-minute trend, load, memory, power |
 | Network | Internet status, signal, devices connected, router errors, throughput |
-| Settings | Auto-rotate interval, screen-off hours, which pages are on the bar |
+| Settings | Auto-rotate interval, screen-off hours, which pages are on the bar, orientation, the running version and Check now for updates |
 
 The grid tab on the bar opens All, a launcher with every page. Up to four pages can be pinned to the bar; auto-rotate cycles the pinned ones.
 
@@ -39,10 +39,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how the code is laid out and how to a
 
 ## Install on the Pi
 
-Copy `deploy/` to the Pi and run `sudo sh deploy/install.sh` once. It creates an `almanac` system user, installs the latest release under `/opt/almanac`, and enables two units:
+Copy `deploy/` to the Pi and run `sudo sh deploy/install.sh` once, and again when `deploy/` changes. It creates an `almanac` system user, installs the latest release under `/opt/almanac`, and enables these units:
 
 - `almanac.service` runs the dashboard as `almanac` with no network, a read-only system, access to only the framebuffer and input devices, and a 48 MB memory cap. It unbinds the text console from the panel while it runs.
 - `almanac-update.timer` runs `update.sh` daily at about 05:15 NZ time. It downloads the latest release, checks its SHA-256, runs `--selftest` as `almanac`, switches the `current` link, and rolls back if the service does not stay up. A release that fails is not tried again.
+- `almanac-update.path` runs the same updater when Check now in Settings writes `/var/lib/almanac/update-request`. The app gains no rights from it: it can only ask for the fixed update, and the updater writes its result to `/run/almanac/update` for Settings to show.
 
 Releases are built by the `release` workflow when a `v*` tag is pushed, with a build attestation (`gh attestation verify almanac-aarch64 --repo Felix-Hz/almanac`).
 
@@ -69,6 +70,8 @@ Name devices in `/etc/almanac/devices.conf`, one `MAC name` per line. Without a 
 ```sh
 almanac [--fb /dev/fb1] [--touch /dev/input/event0] [--rotate 90|270]
 ```
+
+`--rotate` sets the starting orientation, and Flipped in Settings turns it half a turn from there. Touch calibration is always in the `--rotate 90` frame, so it holds in every orientation.
 
 `ALMANAC_TOUCH` adjusts the touch panel, comma separated: `swap` swaps the axes, `invx` and `invy` flip an axis from the default, `cal=XMIN:XMAX:YMIN:YMAX` sets the raw range, and `debug` logs each tap.
 

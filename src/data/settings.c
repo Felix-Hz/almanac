@@ -74,6 +74,10 @@ static void parse_pair(char *key, char *value, const char *const *keys, size_t k
                 out->off_end_min = end;
             }
         }
+    } else if (strcmp(key, "screen") == 0) {
+        if (strcmp(value, "normal") == 0 || strcmp(value, "flipped") == 0) {
+            out->flipped = value[0] == 'f';
+        }
     } else if (strcmp(key, "pinned") == 0) {
         uint32_t mask = parse_pinned(value, keys, key_count);
         if (mask != 0 && settings_pin_count(mask) <= SETTINGS_PIN_MAX) {
@@ -110,7 +114,8 @@ int settings_write(const settings_t *s, const char *const *keys, size_t key_coun
         snprintf(off, sizeof off, "%02d:%02d-%02d:%02d", (s->off_start_min / 60) % 24,
                  s->off_start_min % 60, (s->off_end_min / 60) % 24, s->off_end_min % 60);
     }
-    int used = snprintf(out, n, "rotate=%d\noff=%s\npinned=", s->rotate_s, off);
+    int used = snprintf(out, n, "rotate=%d\noff=%s\nscreen=%s\npinned=", s->rotate_s, off,
+                        s->flipped ? "flipped" : "normal");
     bool first = true;
     for (size_t i = 0; i < key_count && i < 32 && used >= 0 && (size_t)used < n; i++) {
         if ((s->pinned & (1u << i)) != 0) {

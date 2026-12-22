@@ -6,6 +6,7 @@
 #include "data/settings.h"
 #include "data/system.h"
 #include "data/today.h"
+#include "data/update.h"
 #include "data/weather.h"
 
 #include <stddef.h>
@@ -21,5 +22,8 @@ int source_weather(weather_t *out);
 
 int source_settings_load(settings_t *out, const char *const *keys, size_t key_count);
 int source_settings_save(const settings_t *s, const char *const *keys, size_t key_count);
+
+int source_update_request(void);
+int source_update_status(update_status_t *out);
 
 #endif

@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 enum { EXAMPLE_NOW = 1797932460, EXAMPLE_UPTIME_S = 31 * 60 };
 
@@ -105,6 +106,33 @@ int source_weather(weather_t *out)
                  {2026, 12, 27, 80, 23.3, 17.9, 45},
                  {2026, 12, 28, 95, 24.5, 18.1, 60}},
     };
+    return 0;
+}
+
+enum { EXAMPLE_CHECK_READS = 3 };
+
+static struct {
+    update_status_t status;
+    int reads;
+} update = {.status = {.state = UPDATE_CURRENT, .tag = "v0.2.0"}};
+
+int source_update_request(void)
+{
+    update.status = (update_status_t){.state = UPDATE_CHECKING, .at = time(NULL)};
+    update.reads = 0;
+    return 0;
+}
+
+int source_update_status(update_status_t *out)
+{
+    if (update.status.at == 0) {
+        update.status.at = time(NULL) - 3600;
+    }
+    if (update.status.state == UPDATE_CHECKING && ++update.reads > EXAMPLE_CHECK_READS) {
+        update.status =
+            (update_status_t){.state = UPDATE_CURRENT, .at = time(NULL), .tag = "v0.2.0"};
+    }
+    *out = update.status;
     return 0;
 }
 

@@ -32,6 +32,7 @@ static struct {
     const char *keys[PAGES_MAX];
     shell_minute_fn minute;
     bool in_window, off_by_schedule;
+    lv_display_rotation_t base_rotation;
 } shell;
 
 static int local_minute(void)
@@ -40,6 +41,21 @@ static int local_minute(void)
     struct tm t;
     localtime_r(&now, &t);
     return t.tm_hour * 60 + t.tm_min;
+}
+
+static void apply_orientation(void)
+{
+    lv_display_t *disp = lv_display_get_default();
+    if (disp == NULL) {
+        return;
+    }
+    lv_display_rotation_t want =
+        shell.settings.flipped ? (lv_display_rotation_t)((shell.base_rotation + 2) % 4)
+                               : shell.base_rotation;
+    if (lv_display_get_rotation(disp) != want) {
+        lv_display_set_rotation(disp, want);
+        lv_obj_invalidate(lv_screen_active());
+    }
 }
 
 static bool pinned(size_t i)
@@ -261,6 +277,9 @@ void shell_create(lv_obj_t *screen)
     if (shell.minute == NULL) {
         shell.minute = local_minute;
     }
+    lv_display_t *disp = lv_display_get_default();
+    shell.base_rotation = disp != NULL ? lv_display_get_rotation(disp) : LV_DISPLAY_ROTATION_0;
+    apply_orientation();
 
     lv_obj_add_style(screen, &theme_styles()->screen, 0);
     lv_obj_set_scrollable(screen, false);
@@ -357,6 +376,7 @@ int shell_apply_settings(const settings_t *s)
     shell.settings = *s;
     size_t key_count = pages_count < PAGES_MAX ? pages_count : PAGES_MAX;
     int err = source_settings_save(&shell.settings, shell.keys, key_count);
+    apply_orientation();
     if (nav_changed) {
         build_nav();
     } else {

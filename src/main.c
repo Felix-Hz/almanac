@@ -4,6 +4,7 @@
 #include "source.h"
 #include "shell.h"
 #include "theme.h"
+#include "version.h"
 
 #include <signal.h>
 #include <stdbool.h>
@@ -12,10 +13,6 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
-
-#ifndef ALMANAC_VERSION
-#define ALMANAC_VERSION "dev"
-#endif
 
 enum { IDLE_MAX_MS = 50, SELFTEST_LINES = 20 };
 
@@ -134,14 +131,14 @@ static int selftest(void)
         }
     }
     int failed = selftest_sources();
-    printf("almanac %s selftest %s\n", ALMANAC_VERSION, failed ? "failed" : "ok");
+    printf("almanac %s selftest %s\n", almanac_version, failed ? "failed" : "ok");
     return failed;
 }
 
 int main(int argc, char **argv)
 {
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
-        printf("almanac %s\n", ALMANAC_VERSION);
+        printf("almanac %s\n", almanac_version);
         return 0;
     }
     options_t opt;

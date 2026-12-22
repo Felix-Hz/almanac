@@ -24,6 +24,7 @@ static uint32_t tick(void)
 
 static void flush(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
 {
+    bool flipped = lv_display_get_rotation(disp) == LV_DISPLAY_ROTATION_180;
     const uint16_t *src = (const uint16_t *)px;
     for (int32_t y = area->y1; y <= area->y2; y++) {
         for (int32_t x = area->x1; x <= area->x2; x++) {
@@ -32,7 +33,9 @@ static void flush(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
             r = (r << 3) | (r >> 2);
             g = (g << 2) | (g >> 4);
             b = (b << 3) | (b >> 2);
-            rgba[(size_t)y * THEME_WIDTH + (size_t)x] = 0xff000000u | (b << 16) | (g << 8) | r;
+            int32_t ox = flipped ? THEME_WIDTH - 1 - x : x;
+            int32_t oy = flipped ? THEME_HEIGHT - 1 - y : y;
+            rgba[(size_t)oy * THEME_WIDTH + (size_t)ox] = 0xff000000u | (b << 16) | (g << 8) | r;
         }
     }
     dirty = 1;
