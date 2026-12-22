@@ -25,6 +25,7 @@ typedef enum {
     TEXT_TITLE,
     TEXT_HEADLINE,
     TEXT_DISPLAY,
+    TEXT_LINK,
     TEXT_KIND_COUNT,
 } theme_text_t;
 
@@ -32,6 +33,8 @@ typedef struct {
     lv_style_t screen;
     lv_style_t box;
     lv_style_t rule_top;
+    lv_style_t rule_bottom;
+    lv_style_t pressed;
     lv_style_t nav;
     lv_style_t tab;
     lv_style_t tab_checked;
@@ -45,5 +48,6 @@ const theme_styles_t *theme_styles(void);
 lv_obj_t *theme_box(lv_obj_t *parent);
 lv_obj_t *theme_text(lv_obj_t *parent, theme_text_t kind, const char *text);
 void theme_text_set(lv_obj_t *label, theme_text_t kind, const char *text);
+void theme_text_alert(lv_obj_t *label, theme_text_t kind, bool alert);
 
 #endif

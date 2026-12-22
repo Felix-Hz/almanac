@@ -1,5 +1,6 @@
 #include "shell.h"
 
+#include "modal.h"
 #include "page.h"
 #include "theme.h"
 
@@ -26,6 +27,9 @@ static void update_tick(lv_timer_t *t)
 static void rotate_tick(lv_timer_t *t)
 {
     (void)t;
+    if (modal_is_open()) {
+        return;
+    }
     shell_show((shell.current + 1) % pages_count);
 }
 
@@ -38,6 +42,7 @@ static void tab_clicked(lv_event_t *e)
 static void screen_off(lv_event_t *e)
 {
     (void)e;
+    modal_close();
     lv_obj_set_hidden(shell.blackout, false);
     lv_timer_pause(shell.rotate);
 }
@@ -136,6 +141,7 @@ void shell_show(size_t index)
     if (index >= pages_count) {
         return;
     }
+    modal_close();
     lv_obj_remove_state(shell.tabs[shell.current], LV_STATE_CHECKED);
     shell.current = index;
     lv_obj_add_state(shell.tabs[index], LV_STATE_CHECKED);

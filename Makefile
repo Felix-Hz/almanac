@@ -12,8 +12,8 @@ LVGL_CFLAGS := -std=gnu11 $(OPT) -w
 LVGL_SRC := $(shell find $(LVGL_DIR)/src -name '*.c')
 LVGL_OBJ := $(patsubst $(LVGL_DIR)/%.c,$(BUILD)/lvgl/%.o,$(LVGL_SRC))
 
-UI_SRC := src/theme.c src/icon.c src/widgets.c src/shell.c src/pages.c $(wildcard src/pages/*.c)
-DATA_SRC := src/data/today.c
+UI_SRC := src/theme.c src/icon.c src/widgets.c src/modal.c src/shell.c src/pages.c $(wildcard src/pages/*.c)
+DATA_SRC := $(wildcard src/data/*.c)
 FONT_SRC := $(wildcard src/fonts/*.c)
 UI_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(UI_SRC) $(DATA_SRC))
 FONT_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(FONT_SRC))
@@ -58,9 +58,9 @@ snapshots: $(BUILD)/snapshot
 	@mkdir -p build/snapshots
 	TZ=Pacific/Auckland $(BUILD)/snapshot build/snapshots
 
-$(BUILD)/tests/test_%: tests/test_%.c $(DATA_SRC)
+$(BUILD)/tests/test_%: tests/test_%.c $(DATA_SRC) tests/check.h
 	@mkdir -p $(@D)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(SAN) -o $@ $^
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(SAN) -o $@ $(filter %.c,$^) -lm
 
 test: $(TESTS)
 	@for t in $^; do echo "$$t"; $$t || exit 1; done

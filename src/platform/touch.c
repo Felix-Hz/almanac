@@ -7,7 +7,7 @@
 #include <string.h>
 #include <unistd.h>
 
-enum { CAL_X_MIN = 13, CAL_X_MAX = 3840, CAL_Y_MIN = 320, CAL_Y_MAX = 3780 };
+enum { CAL_X_MIN = 220, CAL_X_MAX = 3960, CAL_Y_MIN = 320, CAL_Y_MAX = 3780 };
 
 typedef struct {
     int fd;
@@ -23,8 +23,11 @@ static touch_t touch = {.fd = -1};
 
 int touch_options_parse(const char *spec, touch_options_t *out)
 {
-    *out = (touch_options_t){
-        .x_min = CAL_X_MIN, .x_max = CAL_X_MAX, .y_min = CAL_Y_MIN, .y_max = CAL_Y_MAX};
+    *out = (touch_options_t){.invert_x = true,
+                             .x_min = CAL_X_MIN,
+                             .x_max = CAL_X_MAX,
+                             .y_min = CAL_Y_MIN,
+                             .y_max = CAL_Y_MAX};
     if (spec == NULL) {
         return 0;
     }
@@ -39,9 +42,9 @@ int touch_options_parse(const char *spec, touch_options_t *out)
         if (strcmp(tok, "swap") == 0) {
             out->swap_xy = true;
         } else if (strcmp(tok, "invx") == 0) {
-            out->invert_x = true;
+            out->invert_x = !out->invert_x;
         } else if (strcmp(tok, "invy") == 0) {
-            out->invert_y = true;
+            out->invert_y = !out->invert_y;
         } else if (strcmp(tok, "debug") == 0) {
             out->debug = true;
         } else if (sscanf(tok, "cal=%d:%d:%d:%d", &out->x_min, &out->x_max, &out->y_min,
@@ -98,6 +101,20 @@ static void drain_events(void)
     }
 }
 
+static lv_point_t to_native(lv_display_rotation_t rotation, int32_t w, int32_t h, lv_point_t p)
+{
+    switch (rotation) {
+    case LV_DISPLAY_ROTATION_90:
+        return (lv_point_t){.x = p.y, .y = w - 1 - p.x};
+    case LV_DISPLAY_ROTATION_180:
+        return (lv_point_t){.x = w - 1 - p.x, .y = h - 1 - p.y};
+    case LV_DISPLAY_ROTATION_270:
+        return (lv_point_t){.x = h - 1 - p.y, .y = p.x};
+    default:
+        return p;
+    }
+}
+
 static void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
 {
     drain_events();
@@ -108,8 +125,12 @@ static void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
     const touch_options_t *o = &touch.opts;
     int rx = o->swap_xy ? touch.raw_y : touch.raw_x;
     int ry = o->swap_xy ? touch.raw_x : touch.raw_y;
-    data->point.x = scale(rx, o->x_min, o->x_max, w, o->invert_x);
-    data->point.y = scale(ry, o->y_min, o->y_max, h, o->invert_y);
+    lv_point_t screen = {
+        .x = scale(rx, o->x_min, o->x_max, w, o->invert_x),
+        .y = scale(ry, o->y_min, o->y_max, h, o->invert_y),
+    };
+    // LVGL rotates pointer input itself, so it expects panel-native coordinates.
+    data->point = to_native(lv_display_get_rotation(disp), w, h, screen);
 
     bool pressed = touch.down || touch.tap_unreported;
     touch.tap_unreported = false;
