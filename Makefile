@@ -13,7 +13,7 @@ LVGL_SRC := $(shell find $(LVGL_DIR)/src -name '*.c')
 LVGL_OBJ := $(patsubst $(LVGL_DIR)/%.c,$(BUILD)/lvgl/%.o,$(LVGL_SRC))
 
 UI_SRC := src/theme.c src/icon.c src/widgets.c src/modal.c src/shell.c src/pages.c $(wildcard src/pages/*.c)
-DATA_SRC := $(wildcard src/data/*.c)
+DATA_SRC := $(wildcard src/data/*.c) src/platform/touch_map.c
 FONT_SRC := $(wildcard src/fonts/*.c)
 UI_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(UI_SRC) $(DATA_SRC))
 FONT_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(FONT_SRC))
@@ -65,7 +65,12 @@ $(BUILD)/tests/test_%: tests/test_%.c $(DATA_SRC) tests/check.h
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(SAN) -o $@ $(filter %.c,$^) -lm
 
-test: $(TESTS)
+$(BUILD)/tests/ui_test: tests/ui_test.c tests/check.h $(UI_OBJ) $(FONT_OBJ) $(BUILD)/src/source_example.o \
+                       $(BUILD)/liblvgl.a
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(SAN) -o $@ $(filter-out %.h,$^) -lm
+
+test: $(TESTS) $(BUILD)/tests/ui_test
 	@for t in $^; do echo "$$t"; $$t || exit 1; done
 
 fonts:

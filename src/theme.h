@@ -35,6 +35,7 @@ typedef struct {
     lv_style_t rule_top;
     lv_style_t rule_bottom;
     lv_style_t pressed;
+    lv_style_t scrollbar;
     lv_style_t nav;
     lv_style_t tab;
     lv_style_t tab_checked;

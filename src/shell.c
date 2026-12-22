@@ -6,7 +6,7 @@
 
 #include <stdio.h>
 
-enum { TAB_WIDTH = 92, PAGES_MAX = 6 };
+enum { TAB_WIDTH = 92, PAGES_MAX = 6, ROTATE_CHECK_MS = 1000 };
 
 static struct {
     lv_obj_t *content;
@@ -16,6 +16,7 @@ static struct {
     lv_timer_t *update;
     lv_timer_t *rotate;
     size_t current;
+    uint32_t shown_at;
 } shell;
 
 static void update_tick(lv_timer_t *t)
@@ -27,7 +28,11 @@ static void update_tick(lv_timer_t *t)
 static void rotate_tick(lv_timer_t *t)
 {
     (void)t;
-    if (modal_is_open()) {
+    if (shell_is_off() || modal_is_open()) {
+        return;
+    }
+    if (lv_display_get_inactive_time(NULL) < SHELL_ROTATE_MS ||
+        lv_tick_elaps(shell.shown_at) < SHELL_ROTATE_MS) {
         return;
     }
     shell_show((shell.current + 1) % pages_count);
@@ -36,7 +41,6 @@ static void rotate_tick(lv_timer_t *t)
 static void tab_clicked(lv_event_t *e)
 {
     shell_show((size_t)(uintptr_t)lv_event_get_user_data(e));
-    lv_timer_reset(shell.rotate);
 }
 
 static void screen_off(lv_event_t *e)
@@ -44,14 +48,14 @@ static void screen_off(lv_event_t *e)
     (void)e;
     modal_close();
     lv_obj_set_hidden(shell.blackout, false);
-    lv_timer_pause(shell.rotate);
+    lv_timer_pause(shell.update);
 }
 
 static void screen_on(lv_event_t *e)
 {
     (void)e;
     lv_obj_set_hidden(shell.blackout, true);
-    lv_timer_resume(shell.rotate);
+    shell_show(shell.current);
 }
 
 static lv_obj_t *nav_button(lv_obj_t *nav, int width, const icon_t *icon)
@@ -59,6 +63,7 @@ static lv_obj_t *nav_button(lv_obj_t *nav, int width, const icon_t *icon)
     lv_obj_t *b = theme_box(nav);
     lv_obj_set_clickable(b, true);
     lv_obj_add_style(b, &theme_styles()->tab, 0);
+    lv_obj_add_style(b, &theme_styles()->pressed, LV_STATE_PRESSED);
     lv_obj_add_style(b, &theme_styles()->tab_checked, LV_STATE_CHECKED);
     lv_obj_set_size(b, width, lv_pct(100));
     lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
@@ -132,7 +137,7 @@ void shell_create(lv_obj_t *screen)
     build_blackout(screen);
 
     shell.update = lv_timer_create(update_tick, 1000, NULL);
-    shell.rotate = lv_timer_create(rotate_tick, SHELL_ROTATE_MS, NULL);
+    shell.rotate = lv_timer_create(rotate_tick, ROTATE_CHECK_MS, NULL);
     shell_show(0);
 }
 
@@ -146,6 +151,7 @@ void shell_show(size_t index)
     shell.current = index;
     lv_obj_add_state(shell.tabs[index], LV_STATE_CHECKED);
 
+    shell.shown_at = lv_tick_get();
     lv_obj_clean(shell.content);
     pages[index]->build(shell.content);
 
@@ -159,4 +165,14 @@ void shell_show(size_t index)
     } else {
         lv_timer_pause(shell.update);
     }
+}
+
+size_t shell_current(void)
+{
+    return shell.current;
+}
+
+bool shell_is_off(void)
+{
+    return !lv_obj_is_hidden(shell.blackout);
 }

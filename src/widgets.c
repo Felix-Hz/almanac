@@ -4,7 +4,7 @@
 
 #include <stdio.h>
 
-enum { ROW_HEIGHT = 28, LABEL_COLUMN = 104, CHEVRON_GAP = 6 };
+enum { ROW_HEIGHT = 36, LABEL_COLUMN = 104, CHEVRON_GAP = 6 };
 
 #define CHEVRON "\xe2\x80\xba"
 

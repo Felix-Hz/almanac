@@ -71,8 +71,10 @@ lv_obj_t *modal_open(const modal_spec_t *spec, int rows)
     lv_obj_set_height(body, 0);
     lv_obj_set_flex_grow(body, 1);
     lv_obj_set_scrollable(body, true);
+    lv_obj_set_clickable(body, true);
     lv_obj_set_scroll_dir(body, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(body, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_scrollbar_mode(body, LV_SCROLLBAR_MODE_ACTIVE);
+    lv_obj_add_style(body, &theme_styles()->scrollbar, LV_PART_SCROLLBAR);
 
     if (rows == 0) {
         lv_obj_t *empty = theme_text(body, TEXT_BODY, spec->empty);

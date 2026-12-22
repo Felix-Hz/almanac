@@ -55,6 +55,12 @@ static void styles_init(void)
     lv_style_set_bg_color(&styles.pressed, palette.tint);
     lv_style_set_bg_opa(&styles.pressed, LV_OPA_COVER);
 
+    lv_style_init(&styles.scrollbar);
+    lv_style_set_width(&styles.scrollbar, 3);
+    lv_style_set_pad_right(&styles.scrollbar, 0);
+    lv_style_set_bg_color(&styles.scrollbar, palette.ink3);
+    lv_style_set_bg_opa(&styles.scrollbar, LV_OPA_COVER);
+
     lv_style_init(&styles.nav);
     lv_style_set_bg_color(&styles.nav, palette.surface);
     lv_style_set_bg_opa(&styles.nav, LV_OPA_COVER);
