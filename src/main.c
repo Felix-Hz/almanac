@@ -176,6 +176,7 @@ int main(int argc, char **argv)
         usleep((idle > IDLE_MAX_MS ? IDLE_MAX_MS : idle) * 1000u);
     }
 
+    source_shutdown();
     lv_deinit();
     return 0;
 }

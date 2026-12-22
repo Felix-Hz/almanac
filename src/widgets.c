@@ -249,6 +249,16 @@ lv_obj_t *widget_list_row(lv_obj_t *list, const char *label, widget_action_t act
     return value;
 }
 
+// Muted text at the right of a list row, before its chevron.
+lv_obj_t *widget_list_aside(lv_obj_t *value)
+{
+    lv_obj_t *aside = theme_text(lv_obj_get_parent(value), TEXT_EYEBROW, "");
+    lv_obj_set_style_text_color(aside, theme_palette()->ink3, 0);
+    lv_obj_move_to_index(aside, lv_obj_get_index(value) + 1);
+    lv_obj_set_style_margin_right(aside, 8, 0);
+    return aside;
+}
+
 enum { CHOICE_HEIGHT = 36 };
 
 static void choice_clicked(lv_event_t *e)

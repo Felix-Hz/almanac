@@ -70,10 +70,26 @@ int source_system(system_input_t *in)
 
 int source_network(network_input_t *in)
 {
-    *in = (network_input_t){.online = 1, .latency_ms = 9, .checked = EXAMPLE_NOW,
-                            .signal_dbm = -54, .devices = 9, .router_errors = 3,
-                            .down_bps = 12.4e6, .up_bps = 1.2e6};
+    *in = (network_input_t){.online = 1, .latency_ms = 9, .checked = EXAMPLE_NOW, .devices = 9,
+                            .weakest_dbm = -74, .router_errors = 3, .down_bps = 12.4e6,
+                            .up_bps = 1.2e6, .speed_bps = 567e6, .speed_at = EXAMPLE_NOW - 5400,
+                            .week_speed_bps = 541e6, .week_peak_bps = 386e6};
     return 0;
+}
+
+int source_network_days(history_day_t *out, size_t max)
+{
+    static history_t week;
+    if (week.last_speed == 0) {
+        // Six hours apart, four tests a day, with evenings busier than mornings.
+        for (int i = 7 * 4 - 1; i >= 0; i--) {
+            time_t at = EXAMPLE_NOW - (time_t)i * 6 * 3600;
+            history_speed(&week, at, 520e6 + (double)((i * 37) % 60) * 1e6);
+            unsigned long long rx = 200000000ULL + (unsigned long long)(i * 7 % 5) * 300000000ULL;
+            history_traffic(&week, at - 30, at, rx, 25000000ULL);
+        }
+    }
+    return (int)history_days(&week, EXAMPLE_NOW, out, max);
 }
 
 int source_upgrades(upgrade_t *out, size_t max)
@@ -135,6 +151,10 @@ int source_update_status(update_status_t *out)
     *out = update.status;
     return 0;
 }
+
+void source_tick(void) {}
+
+void source_shutdown(void) {}
 
 static char settings_text[SETTINGS_TEXT_MAX];
 

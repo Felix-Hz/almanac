@@ -15,6 +15,7 @@ enum {
     ALL_WIDTH = 56,
     PAGES_MAX = 32,
     SCHEDULE_CHECK_MS = 1000,
+    SOURCE_TICK_MS = 10000,
 };
 
 static struct {
@@ -127,6 +128,12 @@ static void tick(lv_timer_t *t)
         return;
     }
     shell_show(next_pinned());
+}
+
+static void source_ticked(lv_timer_t *t)
+{
+    (void)t;
+    source_tick();
 }
 
 static void tab_clicked(lv_event_t *e)
@@ -302,6 +309,7 @@ void shell_create(lv_obj_t *screen)
     build_blackout(screen);
     shell.update = lv_timer_create(update_tick, 1000, NULL);
     shell.tick = lv_timer_create(tick, SCHEDULE_CHECK_MS, NULL);
+    lv_timer_create(source_ticked, SOURCE_TICK_MS, NULL);
     shell.current = SHELL_LAUNCHER;
     shell.current = next_pinned();
     build_nav();

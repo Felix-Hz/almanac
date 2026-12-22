@@ -13,6 +13,10 @@ typedef struct {
     unsigned long long rx_bytes, tx_bytes;
     int online;
     int latency_ms;
+    bool has_speed;
+    time_t speed_start, speed_end;
+    double speed_bps;
+    unsigned long long speed_bytes;
     device_t devices[DEVICES_MAX];
     size_t device_count;
     router_error_t errors[ROUTER_ERRORS_MAX];

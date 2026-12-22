@@ -51,7 +51,11 @@ lv_obj_t *modal_open(const modal_spec_t *spec, int rows)
     lv_obj_set_flex_align(header, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     char title[64];
-    snprintf(title, sizeof title, "%s \xc2\xb7 %d", spec->title, rows);
+    if (spec->hide_count) {
+        snprintf(title, sizeof title, "%s", spec->title);
+    } else {
+        snprintf(title, sizeof title, "%s \xc2\xb7 %d", spec->title, rows);
+    }
     theme_text(header, TEXT_EYEBROW, title);
     lv_obj_t *close = theme_box(header);
     lv_obj_set_size(close, CLOSE_WIDTH, HEADER_HEIGHT);
@@ -104,5 +108,6 @@ bool modal_is_open(void)
 void modal_add_note(lv_obj_t *body, const char *text)
 {
     lv_obj_t *note = theme_text(body, TEXT_EYEBROW, text);
+    lv_obj_set_width(note, lv_pct(100));
     lv_obj_set_style_margin_top(note, THEME_GAP, 0);
 }

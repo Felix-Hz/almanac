@@ -95,7 +95,7 @@ static bool modal_title_starts(const char *prefix)
 }
 
 static const int32_t TAB_X[] = {46, 138, 230};
-static const int32_t DEVICES_Y = 170, ERRORS_Y = 205;
+static const int32_t WIFI_Y = 134, SPEED_Y = 170, TRAFFIC_Y = 205, ERRORS_Y = 241;
 static const int32_t NAV_Y = 296;
 static const int32_t POWER_X = 456;
 static const int32_t ALL_X = 304;
@@ -174,11 +174,18 @@ int main(void)
     tap(440, 22);
     CHECK(!modal_is_open());
 
-    // Network rows open the devices and errors tables.
+    // Network rows open the devices, 7-day and errors tables.
     tap(TAB_X[2], NAV_Y);
     CHECK(shell_current() == 2);
     lv_obj_update_layout(lv_screen_active());
-    tap(240, DEVICES_Y);
+    tap(240, SPEED_Y);
+    CHECK(modal_title_starts("LAST 7 DAYS"));
+    tap(440, 22);
+    CHECK(!modal_is_open());
+    tap(240, TRAFFIC_Y);
+    CHECK(modal_title_starts("LAST 7 DAYS"));
+    tap(440, 22);
+    tap(240, WIFI_Y);
     CHECK(modal_title_starts("DEVICES CONNECTED"));
 
     // Dragging scrolls the table without closing it or pressing anything.
@@ -204,7 +211,8 @@ int main(void)
 
     // Pages turn after 30 s without a touch, and a touch postpones it.
     run_ms(ROTATE_MS - 10000);
-    tap(240, 120);
+    tap(240, 60);
+    CHECK(!modal_is_open());
     run_ms(15000);
     CHECK(shell_current() == 2);
     run_ms(ROTATE_MS);

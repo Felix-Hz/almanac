@@ -7,12 +7,13 @@
 #include <stdio.h>
 
 static struct {
-    lv_obj_t *headline, *note, *signal, *devices, *errors, *throughput;
+    lv_obj_t *headline, *note, *wifi, *speed, *speed_week, *traffic, *traffic_week, *errors;
 } ui;
 
 static union {
     device_t devices[DEVICES_MAX];
     router_error_t errors[ROUTER_ERRORS_MAX];
+    history_day_t days[HISTORY_DAYS];
 } lists;
 
 static void open_devices(void)
@@ -54,6 +55,28 @@ static void open_errors(void)
     }
 }
 
+static void open_week(void)
+{
+    static const modal_spec_t spec = {
+        .title = "Last 7 days",
+        .columns = 5,
+        .headers = {"Day", "Speed", "Slowest", "Peak use", "Data"},
+        .weights = {3, 3, 3, 3, 3},
+        .empty = "Nothing recorded yet.",
+        .hide_count = true,
+    };
+    int n = source_network_days(lists.days, HISTORY_DAYS);
+    n = n < 0 ? 0 : n;
+    lv_obj_t *body = modal_open(&spec, n);
+    for (int i = 0; i < n; i++) {
+        network_day_row_t r;
+        network_format_day(&lists.days[i], i == 0, &r);
+        const char *cells[] = {r.day, r.speed, r.slowest, r.peak, r.used};
+        modal_add_row(body, &spec, cells);
+    }
+    modal_add_note(body, "Speed: the router's test, 4 a day. Peak use: busiest 30 s.");
+}
+
 static void network_update(void)
 {
     network_input_t in;
@@ -65,11 +88,13 @@ static void network_update(void)
     lv_label_set_text(ui.headline, v.headline);
     theme_text_alert(ui.headline, TEXT_HEADLINE, v.offline);
     lv_label_set_text(ui.note, v.note);
-    lv_label_set_text(ui.signal, v.signal);
-    lv_label_set_text(ui.devices, v.devices);
+    lv_label_set_text(ui.wifi, v.wifi);
+    lv_label_set_text(ui.speed, v.speed);
+    theme_text_set(ui.speed_week, TEXT_EYEBROW, v.speed_week);
+    lv_label_set_text(ui.traffic, v.traffic);
+    theme_text_set(ui.traffic_week, TEXT_EYEBROW, v.traffic_week);
     lv_label_set_text(ui.errors, v.errors);
     theme_text_alert(ui.errors, TEXT_VALUE, v.errors_alert);
-    lv_label_set_text(ui.throughput, v.throughput);
 }
 
 static void network_build(lv_obj_t *page)
@@ -83,15 +108,18 @@ static void network_build(lv_obj_t *page)
     widget_spacer(page);
 
     lv_obj_t *list = widget_list(page);
-    ui.signal = widget_list_row(list, "Signal", NULL);
-    ui.devices = widget_list_row(list, "Devices", open_devices);
+    ui.wifi = widget_list_row(list, "Wi-Fi", open_devices);
+    ui.speed = widget_list_row(list, "Speed", open_week);
+    ui.speed_week = widget_list_aside(ui.speed);
+    ui.traffic = widget_list_row(list, "Traffic", open_week);
+    ui.traffic_week = widget_list_aside(ui.traffic);
     ui.errors = widget_list_row(list, "Router errors", open_errors);
-    ui.throughput = widget_list_row(list, "Throughput", NULL);
 
     network_update();
 }
 
-static const page_detail_t details[] = {{"devices", open_devices}, {"errors", open_errors}};
+static const page_detail_t details[] = {
+    {"devices", open_devices}, {"week", open_week}, {"errors", open_errors}};
 
 const page_t page_network = {
     .key = "network",

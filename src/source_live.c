@@ -2,6 +2,7 @@
 
 #include "data/apt.h"
 #include "data/feed.h"
+#include "data/history.h"
 #include "data/settings.h"
 #include "data/weather.h"
 #include "data/proc.h"
@@ -35,6 +36,7 @@ static int read_text(const char *path, char *buf, size_t n);
 #define STATE_DIR "/var/lib/almanac/"
 #define SETTINGS_PATH STATE_DIR "settings"
 #define UPDATE_REQUEST_PATH STATE_DIR "update-request"
+#define HISTORY_PATH STATE_DIR "history"
 #define ALIASES_PATH "/etc/almanac/devices.conf"
 
 static struct {
@@ -43,6 +45,41 @@ static struct {
     bool valid;
     double down_bps, up_bps;
 } feed;
+
+static struct {
+    history_t week;
+    bool loaded;
+    long saved_hour;
+} net_history;
+
+static int write_atomic(const char *path, const char *text, size_t len);
+
+static void history_load(void)
+{
+    if (net_history.loaded) {
+        return;
+    }
+    static char text[HISTORY_TEXT_MAX];
+    history_parse(read_text(HISTORY_PATH, text, sizeof text) == 0 ? text : NULL, &net_history.week);
+    net_history.loaded = true;
+    net_history.saved_hour = (long)(time(NULL) / 3600);
+}
+
+static void history_save(void)
+{
+    static char text[HISTORY_TEXT_MAX];
+    time_t now = time(NULL);
+    int len = history_write(&net_history.week, now, text, sizeof text);
+    if (len > 0 && write_atomic(HISTORY_PATH, text, (size_t)len) == 0) {
+        net_history.saved_hour = (long)(now / 3600);
+    }
+}
+
+// The router's speed test fills the line for a few seconds; that is not the house's traffic.
+static bool speed_test_during(const feed_t *f, time_t from, time_t to)
+{
+    return f->has_speed && f->speed_start <= to && (f->speed_end == 0 || f->speed_end >= from);
+}
 
 // Returns 1 when the file changed since *mtime, 0 when unchanged, negative when missing or stale.
 static int fetched_changed(const char *path, time_t max_age_s, time_t *mtime)
@@ -73,10 +110,26 @@ static void feed_refresh(void)
         feed.valid = false;
         return;
     }
-    bool paired = feed.valid && feed.now.has_wan && next.has_wan;
+    history_load();
+    bool paired = feed.valid && feed.now.has_wan && next.has_wan &&
+                  next.rx_bytes >= feed.now.rx_bytes && next.tx_bytes >= feed.now.tx_bytes;
     double dt = (double)(next.time - feed.now.time);
-    feed.down_bps = paired ? feed_rate(feed.now.rx_bytes, next.rx_bytes, dt) : -1;
-    feed.up_bps = paired ? feed_rate(feed.now.tx_bytes, next.tx_bytes, dt) : -1;
+    // During a test the rate from before it stays on screen.
+    bool testing = speed_test_during(&next, feed.now.time, next.time);
+    if (paired && !testing) {
+        feed.down_bps = feed_rate(feed.now.rx_bytes, next.rx_bytes, dt);
+        feed.up_bps = feed_rate(feed.now.tx_bytes, next.tx_bytes, dt);
+        history_traffic(&net_history.week, feed.now.time, next.time, next.rx_bytes - feed.now.rx_bytes,
+                        next.tx_bytes - feed.now.tx_bytes);
+    } else if (!paired) {
+        feed.down_bps = feed.up_bps = -1;
+    }
+    if (next.has_speed && next.speed_end > 0) {
+        history_speed(&net_history.week, next.speed_end, next.speed_bps);
+    }
+    if ((long)(next.time / 3600) != net_history.saved_hour) {
+        history_save();
+    }
     feed.now = next;
     feed.mtime = seen;
     feed.valid = true;
@@ -116,26 +169,41 @@ int source_settings_load(settings_t *out, const char *const *keys, size_t key_co
     return err;
 }
 
+static int write_atomic(const char *path, const char *text, size_t len)
+{
+    char tmp[64];
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    FILE *f = fopen(tmp, "we");
+    if (f == NULL) {
+        return -errno;
+    }
+    bool ok = fwrite(text, 1, len, f) == len && fflush(f) == 0 && fsync(fileno(f)) == 0;
+    ok = fclose(f) == 0 && ok;
+    if (!ok || rename(tmp, path) != 0) {
+        int err = -errno;
+        unlink(tmp);
+        return err != 0 ? err : -EIO;
+    }
+    return 0;
+}
+
 int source_settings_save(const settings_t *s, const char *const *keys, size_t key_count)
 {
     char text[SETTINGS_TEXT_MAX];
     int len = settings_write(s, keys, key_count, text, sizeof text);
-    if (len < 0) {
-        return len;
+    return len < 0 ? len : write_atomic(SETTINGS_PATH, text, (size_t)len);
+}
+
+void source_tick(void)
+{
+    feed_refresh();
+}
+
+void source_shutdown(void)
+{
+    if (net_history.loaded) {
+        history_save();
     }
-    FILE *f = fopen(SETTINGS_PATH ".tmp", "we");
-    if (f == NULL) {
-        return -errno;
-    }
-    bool ok = fwrite(text, 1, (size_t)len, f) == (size_t)len && fflush(f) == 0 &&
-              fsync(fileno(f)) == 0;
-    ok = fclose(f) == 0 && ok;
-    if (!ok || rename(SETTINGS_PATH ".tmp", SETTINGS_PATH) != 0) {
-        int err = -errno;
-        unlink(SETTINGS_PATH ".tmp");
-        return err != 0 ? err : -EIO;
-    }
-    return 0;
 }
 
 // almanac-update.path starts the root updater when this file is closed after a write.
@@ -318,24 +386,41 @@ int source_system(system_input_t *in)
 
 int source_network(network_input_t *in)
 {
-    *in = (network_input_t){.online = NETWORK_UNKNOWN, .signal_dbm = NETWORK_UNKNOWN,
-                            .devices = NETWORK_UNKNOWN, .router_errors = NETWORK_UNKNOWN,
-                            .down_bps = -1, .up_bps = -1};
-    char buf[READ_MAX];
-    if (read_text("/proc/net/wireless", buf, sizeof buf) == 0) {
-        proc_parse_wireless(buf, "wlan0", &in->signal_dbm);
-    }
+    *in = (network_input_t){.online = NETWORK_UNKNOWN, .devices = NETWORK_UNKNOWN,
+                            .weakest_dbm = NETWORK_UNKNOWN, .router_errors = NETWORK_UNKNOWN,
+                            .down_bps = -1, .up_bps = -1, .speed_bps = -1,
+                            .week_speed_bps = -1, .week_peak_bps = -1};
     feed_refresh();
     if (feed.valid) {
-        in->online = feed.now.online;
-        in->latency_ms = feed.now.latency_ms;
-        in->checked = feed.now.time;
-        in->devices = (int)feed.now.device_count;
-        in->router_errors = (int)feed.now.error_count;
+        const feed_t *f = &feed.now;
+        in->online = f->online;
+        in->latency_ms = f->latency_ms;
+        in->checked = f->time;
+        in->devices = (int)f->device_count;
+        for (size_t i = 0; i < f->device_count; i++) {
+            int dbm = f->devices[i].signal_dbm;
+            in->weakest_dbm = i == 0 || dbm < in->weakest_dbm ? dbm : in->weakest_dbm;
+        }
+        in->router_errors = (int)f->error_count;
         in->down_bps = feed.down_bps;
         in->up_bps = feed.up_bps;
+        in->speed_testing = f->has_speed && f->speed_end == 0;
+        in->speed_bps = f->has_speed && f->speed_end > 0 ? f->speed_bps : -1;
+        in->speed_at = f->speed_end;
+    }
+    if (net_history.loaded) {
+        history_span_t week = history_week(&net_history.week, time(NULL));
+        in->week_speed_bps = week.speed_avg;
+        in->week_peak_bps = week.peak_down > 0 ? week.peak_down : -1;
     }
     return 0;
+}
+
+int source_network_days(history_day_t *out, size_t max)
+{
+    feed_refresh();
+    history_load();
+    return (int)history_days(&net_history.week, time(NULL), out, max);
 }
 
 int source_upgrades(upgrade_t *out, size_t max)

@@ -34,6 +34,7 @@ lv_obj_t *widget_sparkline(lv_obj_t *parent, int32_t w, int32_t h, const widget_
 
 lv_obj_t *widget_list(lv_obj_t *parent);
 lv_obj_t *widget_list_row(lv_obj_t *list, const char *label, widget_action_t action);
+lv_obj_t *widget_list_aside(lv_obj_t *value);
 
 typedef void (*widget_choice_t)(lv_obj_t *group, size_t index);
 lv_obj_t *widget_choice(lv_obj_t *parent, const char *const *labels, size_t n, widget_choice_t cb);

@@ -14,6 +14,7 @@
 int source_today(today_input_t *in);
 int source_system(system_input_t *in);
 int source_network(network_input_t *in);
+int source_network_days(history_day_t *out, size_t max);
 
 int source_upgrades(upgrade_t *out, size_t max);
 int source_devices(device_t *out, size_t max);
@@ -25,5 +26,10 @@ int source_settings_save(const settings_t *s, const char *const *keys, size_t ke
 
 int source_update_request(void);
 int source_update_status(update_status_t *out);
+
+// Records what has to be sampled whichever page is showing; cheap when nothing changed.
+void source_tick(void);
+// Saves anything kept in memory, before the process exits.
+void source_shutdown(void);
 
 #endif

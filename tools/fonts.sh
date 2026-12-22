@@ -6,7 +6,7 @@ COMMIT=ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9
 BASE="https://raw.githubusercontent.com/google/fonts/$COMMIT/ofl"
 WORK=build/fonts
 OUT=src/fonts
-EXTRA=0xB7,0xB0,0x2212,0x203A,0x2026,0x2013
+EXTRA=0xB7,0xB0,0x2212,0x203A,0x2026,0x2013,0x2014
 TEXT=0x20-0x7E,$EXTRA
 
 mkdir -p "$WORK" "$OUT"

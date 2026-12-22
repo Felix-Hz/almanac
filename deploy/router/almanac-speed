@@ -1,0 +1,35 @@
+#!/bin/sh
+# Download speed test for almanac, from root's crontab four times a day. The result stays in RAM for almanac-feed.
+set -u
+out=/tmp/almanac-speed
+url='http://speed.cloudflare.com/__down?bytes=50000000'
+streams=4 warm=1 span=5
+
+exec 9>/tmp/almanac-speed.lock
+flock -n 9 || exit 0
+
+rx() { cat /sys/class/net/wan/statistics/rx_bytes; }
+up() { cut -d' ' -f1 /proc/uptime; }
+put() { echo "speed $*" >"$out.tmp" && mv -f "$out.tmp" "$out"; }
+
+start=$(date +%s)
+# A running test is marked so the Pi leaves its traffic out of the house's figures.
+put "$start 0 0 0"
+r0=$(rx)
+work=$(mktemp -d)
+loops=""
+for i in $(seq "$streams"); do
+    (while wget -q -O /dev/null "$url" & echo $! >"$work/$i" && wait $!; do :; done) &
+    loops="$loops $!"
+done
+sleep "$warm"
+a=$(rx) t0=$(up)
+sleep "$span"
+b=$(rx) t1=$(up)
+kill $loops $(cat "$work"/* 2>/dev/null) 2>/dev/null
+wait
+rm -rf "$work"
+r1=$(rx)
+# Under 1 MB in the span means the downloads failed, reported as 0.
+bps=$(awk -v a="$a" -v b="$b" -v t0="$t0" -v t1="$t1" 'BEGIN { r = 0; if (t1 > t0 && b - a > 1e6) r = (b - a) * 8 / (t1 - t0); printf "%.0f", r }')
+put "$start $(date +%s) $bps $((r1 - r0))"

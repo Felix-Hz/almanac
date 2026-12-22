@@ -84,12 +84,21 @@ static void parse_line(const char *line, feed_t *out, lease_t *leases, size_t *l
     unsigned long long rx, tx;
     double ms;
     int dbm;
+    long long start, end;
+    double bps;
     if (sscanf(line, "time %lld", &t) == 1) {
         out->time = (time_t)t;
     } else if (sscanf(line, "wan %llu %llu", &rx, &tx) == 2) {
         out->rx_bytes = rx;
         out->tx_bytes = tx;
         out->has_wan = true;
+    } else if (sscanf(line, "speed %lld %lld %lf %llu", &start, &end, &bps, &rx) == 4 &&
+               start > 0 && (end == 0 || end >= start) && bps >= 0) {
+        out->has_speed = true;
+        out->speed_start = (time_t)start;
+        out->speed_end = (time_t)end;
+        out->speed_bps = bps;
+        out->speed_bytes = rx;
     } else if (strncmp(line, "online ", 7) == 0) {
         bool up = sscanf(line + 7, "%lf", &ms) == 1;
         out->online = up ? 1 : 0;

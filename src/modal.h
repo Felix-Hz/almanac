@@ -6,7 +6,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-enum { MODAL_COLUMNS_MAX = 4 };
+enum { MODAL_COLUMNS_MAX = 5 };
 
 typedef struct {
     const char *title;
@@ -14,6 +14,7 @@ typedef struct {
     const char *headers[MODAL_COLUMNS_MAX];
     uint8_t weights[MODAL_COLUMNS_MAX];
     const char *empty;
+    bool hide_count;
 } modal_spec_t;
 
 lv_obj_t *modal_open(const modal_spec_t *spec, int rows);

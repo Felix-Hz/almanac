@@ -14,7 +14,7 @@ almanac runs on a Raspberry Pi 3 with a 480 by 320 SPI touch panel. It draws pag
 |---------|-------|
 | Today   | Time, date, Auckland weather (tap for 7 days), ISO week, packages upgraded this week (tap for the list), uptime |
 | System  | CPU temperature with a 10-minute trend, load, memory, power |
-| Network | Internet status, signal, devices connected, router errors, throughput |
+| Network | Internet status, Wi-Fi devices and the weakest signal, the router's speed test with its 7-day average, house traffic with its 7-day peak (tap either for the last 7 days), router errors |
 | Settings | Auto-rotate interval, screen-off hours, which pages are on the bar, orientation, the running version and Check now for updates |
 
 The grid tab on the bar opens All, a launcher with every page. Up to four pages can be pinned to the bar; auto-rotate cycles the pinned ones.
@@ -53,7 +53,7 @@ Data from the internet comes through one reusable fetcher, so the app itself kee
 
 ## Storage
 
-Nothing grows on the SD card. Fetched data and the router feed live in `/run/almanac`, which is RAM, each file overwritten in place and capped in size. Settings are one file of about 60 bytes in `/var/lib/almanac`, written only when you change something. Logs go to the journal, which is capped at 50 MB. The updater keeps two releases.
+Nothing grows on the SD card. Fetched data and the router feed live in `/run/almanac`, which is RAM, each file overwritten in place and capped in size. Settings are one file of about 60 bytes in `/var/lib/almanac`, written only when you change something. The network's last 7 days are hourly totals in the same folder, at most about 15 KB, rewritten once an hour and on shutdown, with older hours dropped. Logs go to the journal, which is capped at 50 MB. The updater keeps two releases.
 
 ## Router feed
 
@@ -62,6 +62,9 @@ Network figures come from the router over SSH, through one fixed read-only comma
 1. Copy `deploy/router/almanac-feed` to the router as `/usr/libexec/almanac-feed`, mode 755.
 2. Add the Pi's `/etc/almanac/router_key.pub` to the router's `/etc/dropbear/authorized_keys`, prefixed with `no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty,command="/usr/libexec/almanac-feed" `.
 3. On the Pi: `ssh-keyscan -t ed25519 192.168.10.1 | sudo tee /etc/almanac/router_known_hosts`, check the fingerprint, then `sudo systemctl enable --now almanac-feed`.
+4. For the speed test, copy `deploy/router/almanac-speed` to the router as `/usr/libexec/almanac-speed`, mode 755, add `17 3,9,15,21 * * * /usr/libexec/almanac-speed` to `/etc/crontabs/root`, and list both scripts in `/etc/sysupgrade.conf`.
+
+The speed test runs on the router because it sits on the line: the Pi's own Wi-Fi is slower than the connection. It downloads from Cloudflare's speed-test servers over plain HTTP in four streams for 5 seconds, which the router's CPU keeps up with, and measures the WAN counter. Each test uses about the line speed times 6 seconds, roughly 400 MB at 500 Mb/s. The result stays in the router's RAM until the feed passes it on; while a test runs, the Pi leaves that traffic out of the house's figures.
 
 Name devices in `/etc/almanac/devices.conf`, one `MAC name` per line. Without a name there, a device shows its DHCP host name, or "Private device" for a randomised MAC.
 

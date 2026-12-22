@@ -6,6 +6,7 @@ static const char FEED[] =
     "time 1797943851\n"
     "wan 8715650311 251727076\n"
     "online 3.859\n"
+    "speed 1797943200 1797943207 567412345 412000000\n"
     "sta 2 AA:BB:CC:00:00:01 -42\n"
     "sta 5 3A:BB:CC:00:00:02 -61\n"
     "sta 5 AA:BB:CC:00:00:03 -70\n"
@@ -28,6 +29,15 @@ int main(void)
     CHECK(f.time == 1797943851);
     CHECK(f.has_wan && f.rx_bytes == 8715650311ULL && f.tx_bytes == 251727076ULL);
     CHECK(f.online == 1 && f.latency_ms == 4);
+    CHECK(f.has_speed && f.speed_start == 1797943200 && f.speed_end == 1797943207);
+    CHECK(f.speed_bps == 567412345.0 && f.speed_bytes == 412000000ULL);
+
+    // A test in progress has no end yet; one that ends before it starts is not believed.
+    feed_t s;
+    CHECK(feed_parse("time 1\nspeed 1797943200 0 0 0\n", NULL, &s) == 0);
+    CHECK(s.has_speed && s.speed_end == 0);
+    CHECK(feed_parse("time 1\nspeed 1797943200 1797943100 5 5\n", NULL, &s) == 0 && !s.has_speed);
+    CHECK(feed_parse("time 1\nspeed 0 0 0 0\n", NULL, &s) == 0 && !s.has_speed);
 
     // Only associated stations count; leases outlive the connection.
     CHECK(f.device_count == 4);
