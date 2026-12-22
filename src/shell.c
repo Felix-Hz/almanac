@@ -82,7 +82,7 @@ static void build_nav(lv_obj_t *root)
 
     for (size_t i = 0; i < pages_count && i < PAGES_MAX; i++) {
         lv_obj_t *tab = nav_button(nav, TAB_WIDTH, pages[i]->icon);
-        theme_text(tab, TEXT_EYEBROW, pages[i]->name);
+        theme_text(tab, TEXT_TAB, pages[i]->name);
         lv_obj_add_event_cb(tab, tab_clicked, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
         shell.tabs[i] = tab;
     }

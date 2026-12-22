@@ -26,6 +26,7 @@ typedef enum {
     TEXT_HEADLINE,
     TEXT_DISPLAY,
     TEXT_LINK,
+    TEXT_TAB,
     TEXT_KIND_COUNT,
 } theme_text_t;
 

@@ -16,14 +16,25 @@ jobs:
         with:
           persist-credentials: false
       - name: Build image
-        run: docker build --build-arg DEBIAN_MIRROR=http://deb.debian.org/debian -t almanac-dev .
+        run: docker build --target dev --build-arg DEBIAN_MIRROR=http://deb.debian.org/debian -t almanac-dev .
       - name: Test, snapshots and Pi build
         run: docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" almanac-dev make -j"$(nproc)" test snapshots pi
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build image
+        run: docker build --target web -t almanac-web .
+      - name: Browser preview
+        run: docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" almanac-web make -j"$(nproc)" web
 
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [build]
+    needs: [build, web]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')

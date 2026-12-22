@@ -5,7 +5,9 @@
 #define LV_MEM_SIZE (192U * 1024U)
 #define LV_DEF_REFR_PERIOD 33
 #define LV_USE_LOG 0
+#ifndef __EMSCRIPTEN__
 #define LV_USE_LINUX_FBDEV 1
+#endif
 #define LV_USE_THEME_DEFAULT 0
 #define LV_USE_THEME_SIMPLE 0
 #define LV_USE_THEME_MONO 0

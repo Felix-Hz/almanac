@@ -1,9 +1,15 @@
 #!/bin/sh
-# Runs a command in the pinned build container, e.g. ./dev make snapshots
+# Runs a command in the pinned build container: ./dev make snapshots, or ./dev --web make web
 set -eu
 cd "$(dirname "$0")"
-image=almanac-dev:$(sha256sum Dockerfile | cut -c1-12)
-docker image inspect "$image" >/dev/null 2>&1 || docker build -q -t "$image" . >/dev/null
+target=dev
+if [ "${1:-}" = "--web" ]; then
+    target=web
+    shift
+fi
+image=almanac-$target:$(sha256sum Dockerfile | cut -c1-12)
+docker image inspect "$image" >/dev/null 2>&1 || docker build -q --target "$target" -t "$image" . >/dev/null
 tty=""
 [ -t 0 ] && [ -t 1 ] && tty="-it"
-MSYS_NO_PATHCONV=1 exec docker run --rm $tty -u "$(id -u):$(id -g)" -v "$(pwd -W 2>/dev/null || pwd):/src" "$image" "$@"
+MSYS_NO_PATHCONV=1 exec docker run --rm $tty -u "$(id -u):$(id -g)" -e HOME=/tmp \
+    -v "$(pwd -W 2>/dev/null || pwd):/src" "$image" "$@"

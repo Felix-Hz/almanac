@@ -2,6 +2,7 @@ LVGL_DIR ?= /opt/lvgl
 BUILD ?= build/host
 
 CC ?= cc
+AR ?= ar
 OPT ?= -O2 -g
 WARN := -Wall -Wextra -Werror -Wshadow -Wformat=2 -Wstrict-prototypes -Wmissing-prototypes \
         -Wvla -Wconversion -Wno-sign-conversion
@@ -21,7 +22,7 @@ FONT_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(FONT_SRC))
 TESTS := $(patsubst tests/%.c,$(BUILD)/tests/%,$(wildcard tests/test_*.c))
 SAN := -fsanitize=address,undefined -fno-omit-frame-pointer
 
-.PHONY: all test snapshots fonts pi clean
+.PHONY: all test snapshots fonts pi web clean
 all: snapshots
 
 $(BUILD)/lvgl/%.o: $(LVGL_DIR)/%.c src/lv_conf.h
@@ -38,7 +39,7 @@ $(BUILD)/%.o: %.c
 
 $(BUILD)/liblvgl.a: $(LVGL_OBJ)
 	@rm -f $@
-	@ar rcs $@ $^
+	@$(AR) rcs $@ $^
 
 $(BUILD)/snapshot: $(UI_OBJ) $(FONT_OBJ) $(BUILD)/src/source_example.o $(BUILD)/tools/snapshot.o \
                    $(BUILD)/tools/png.o $(BUILD)/liblvgl.a
@@ -56,6 +57,19 @@ pi:
 	ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/build/zig ZIG_LOCAL_CACHE_DIR=$(CURDIR)/build/zig \
 	$(MAKE) BUILD=build/pi CC="$(PI_CC)" OPT="-O2" LDFLAGS="-s" build/pi/almanac
 	@ls -l build/pi/almanac
+
+WEB_EXPORTS := _web_init,_web_frame,_web_pixels,_web_pointer
+WEB_FLAGS := -sMODULARIZE=1 -sEXPORT_NAME=Almanac -sSINGLE_FILE=1 -sENVIRONMENT=web \
+             -sEXPORTED_FUNCTIONS=$(WEB_EXPORTS) -sEXPORTED_RUNTIME_METHODS=HEAPU8 \
+             -sINITIAL_MEMORY=16777216
+$(BUILD)/almanac.js: $(UI_OBJ) $(FONT_OBJ) $(BUILD)/src/source_example.o $(BUILD)/src/web_main.o \
+                     $(BUILD)/liblvgl.a
+	$(CC) $(OPT) $(WEB_FLAGS) -o $@ $^
+
+web:
+	$(MAKE) BUILD=build/web CC=emcc AR=emar OPT="-O2" build/web/almanac.js
+	cp web/index.html build/web/index.html
+	@ls -l build/web
 
 snapshots: $(BUILD)/snapshot
 	@mkdir -p build/snapshots

@@ -22,7 +22,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
       - name: Build image
-        run: docker build --build-arg DEBIAN_MIRROR=http://deb.debian.org/debian -t almanac-dev .
+        run: docker build --target dev --build-arg DEBIAN_MIRROR=http://deb.debian.org/debian -t almanac-dev .
       - name: Test and build
         env:
           TAG: ${{ github.ref_name }}

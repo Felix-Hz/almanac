@@ -10,9 +10,9 @@ almanac runs on a Raspberry Pi 3 with a 480 by 320 SPI touch panel. It draws pag
 
 | Page    | Shows |
 |---------|-------|
-| Today   | Time, date, ISO week, packages upgraded this week, uptime |
-| System  | CPU temperature, load, memory, power (in progress) |
-| Network | Signal, devices connected, router errors, throughput (in progress) |
+| Today   | Time, date, ISO week, packages upgraded this week (tap for the list), uptime |
+| System  | CPU temperature with a 10-minute trend, load, memory, power |
+| Network | Internet status, signal, devices connected, router errors, throughput |
 
 ## Development
 
@@ -23,7 +23,10 @@ Everything builds in a pinned container, so the only requirement is Docker and a
 ./dev make snapshots   # each page rendered to build/snapshots/*.png
 ./dev make pi          # static aarch64 binary at build/pi/almanac
 ./dev make fonts       # regenerate src/fonts from the pinned font sources
+./dev --web make web   # browser preview at build/web/index.html
 ```
+
+The browser preview is the same C code compiled to WebAssembly, with example data. Open `build/web/index.html` directly; click or touch the screen as you would the panel.
 
 `./dev` builds the image from the `Dockerfile` on first use and runs the command inside it. The image pins Debian by digest, and LVGL, Zig and the fonts by checksum.
 

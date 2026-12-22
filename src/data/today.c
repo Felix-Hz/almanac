@@ -1,5 +1,7 @@
 #include "data/today.h"
 
+#include <ctype.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -32,12 +34,22 @@ static void format_zone(const struct tm *t, char *out, size_t n)
     char sign = raw < 0 ? '-' : '+';
     int off = (int)(raw < 0 ? -raw : raw);
     off = off > MAX_OFFSET_MIN ? MAX_OFFSET_MIN : off;
-    char name[8];
+    char name[8] = "";
     strftime(name, sizeof name, "%Z", t);
+    bool letters = name[0] != '\0';
+    for (const char *c = name; *c != '\0'; c++) {
+        letters = letters && isalpha((unsigned char)*c);
+    }
+    char utc[24];
     if (off % 60 != 0) {
-        snprintf(out, n, "%s \xc2\xb7 UTC%c%d:%02d", name, sign, off / 60, off % 60);
+        snprintf(utc, sizeof utc, "UTC%c%d:%02d", sign, off / 60, off % 60);
     } else {
-        snprintf(out, n, "%s \xc2\xb7 UTC%c%d", name, sign, off / 60);
+        snprintf(utc, sizeof utc, "UTC%c%d", sign, off / 60);
+    }
+    if (letters && strcmp(name, "UTC") != 0) {
+        snprintf(out, n, "%s \xc2\xb7 %s", name, utc);
+    } else {
+        snprintf(out, n, "%s", utc);
     }
 }
 

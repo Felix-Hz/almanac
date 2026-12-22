@@ -86,6 +86,8 @@ static void styles_init(void)
     text_style(TEXT_HEADLINE, &font_serif_40, palette.ink);
     text_style(TEXT_DISPLAY, &font_display_112, palette.ink);
     text_style(TEXT_LINK, &font_sans_14, palette.ink3);
+    lv_style_init(&styles.text[TEXT_TAB]);
+    lv_style_set_text_font(&styles.text[TEXT_TAB], &font_mono_10);
     lv_style_set_text_letter_space(&styles.text[TEXT_DISPLAY], -4);
     lv_style_set_text_letter_space(&styles.text[TEXT_HEADLINE], -1);
 }
@@ -117,7 +119,7 @@ lv_obj_t *theme_box(lv_obj_t *parent)
 
 void theme_text_set(lv_obj_t *label, theme_text_t kind, const char *text)
 {
-    if (kind != TEXT_EYEBROW) {
+    if (kind != TEXT_EYEBROW && kind != TEXT_TAB) {
         lv_label_set_text(label, text);
         return;
     }

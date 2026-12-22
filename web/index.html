@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>almanac preview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #04080d; color: #8c8e84;
+    font: 500 11px/1.4 ui-monospace, "JetBrains Mono", monospace; letter-spacing: .04em; }
+  main { min-height: 100%; display: grid; place-content: center; gap: 14px; justify-items: center; }
+  .bezel { padding: 14px; background: #000; border-radius: 6px; box-shadow: 0 0 0 1px #1a2230; }
+  canvas { display: block; width: 960px; height: 640px; image-rendering: pixelated;
+    touch-action: none; cursor: pointer; max-width: calc(100vw - 60px); height: auto; aspect-ratio: 3 / 2; }
+  p { margin: 0; text-transform: uppercase; }
+</style>
+</head>
+<body>
+<main>
+  <div class="bezel"><canvas id="screen" width="480" height="320"></canvas></div>
+  <p>almanac &middot; browser preview &middot; example data &middot; 480 &times; 320 at 2&times;</p>
+</main>
+<script src="almanac.js"></script>
+<script>
+Almanac().then((m) => {
+  const canvas = document.getElementById("screen");
+  const ctx = canvas.getContext("2d");
+  const image = ctx.createImageData(480, 320);
+  m._web_init();
+  const point = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return [Math.floor((e.clientX - r.left) * 480 / r.width), Math.floor((e.clientY - r.top) * 320 / r.height)];
+  };
+  let down = false;
+  canvas.addEventListener("pointerdown", (e) => { down = true; canvas.setPointerCapture(e.pointerId); m._web_pointer(...point(e), 1); });
+  canvas.addEventListener("pointermove", (e) => { if (down) m._web_pointer(...point(e), 1); });
+  const up = (e) => { if (down) { down = false; m._web_pointer(...point(e), 0); } };
+  canvas.addEventListener("pointerup", up);
+  canvas.addEventListener("pointercancel", up);
+  const frame = (t) => {
+    if (m._web_frame(Math.floor(t))) {
+      const ptr = m._web_pixels();
+      image.data.set(m.HEAPU8.subarray(ptr, ptr + 480 * 320 * 4));
+      ctx.putImageData(image, 0, 0);
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+});
+</script>
+</body>
+</html>

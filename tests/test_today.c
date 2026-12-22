@@ -38,5 +38,16 @@ int main(void)
     CHECK_STR(v.week, "1 of 52");
     CHECK_STR(v.upgraded, "0 pkgs");
 
+    setenv("TZ", "<+0530>-5:30", 1);
+    tzset();
+    v = format(1797932460, 0, 0);
+    CHECK_STR(v.zone, "UTC+5:30");
+
+    setenv("TZ", "UTC", 1);
+    tzset();
+    v = format(1797932460, 0, 0);
+    CHECK_STR(v.zone, "UTC+0");
+    CHECK_STR(v.time, "09:41");
+
     return CHECK_DONE();
 }
