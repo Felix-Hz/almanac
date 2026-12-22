@@ -69,6 +69,7 @@ $(BUILD)/almanac.js: $(UI_OBJ) $(FONT_OBJ) $(BUILD)/src/source_example.o $(BUILD
 web:
 	$(MAKE) BUILD=build/web CC=emcc AR=emar OPT="-O2" build/web/almanac.js
 	cp web/index.html build/web/index.html
+	cp assets/icon.svg build/web/icon.svg
 	@ls -l build/web
 
 snapshots: $(BUILD)/snapshot

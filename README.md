@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon.svg" width="64" height="64" alt=""></p>
+
 <h1 align="center">almanac</h1>
 
 <p align="center">A small touchscreen dashboard for a Raspberry Pi: the time, the machine and the network, on a 3.5-inch panel.</p>

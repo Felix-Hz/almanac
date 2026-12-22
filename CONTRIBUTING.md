@@ -24,6 +24,7 @@ tools/              snapshot renderer and font build
 deploy/             systemd units, installer and updater for the Pi
 tests/              test_*.c per module; ui_test.c taps through the real shell
 web/                the page around the browser preview
+assets/             the icon: icon.grid is the source, icon.svg is rendered from it
 ```
 
 Calls only go down: `main` → `shell` → `pages` → `widgets` → `theme`. Pages read data through `source.h` and format it through `data/`; neither of those includes LVGL.
