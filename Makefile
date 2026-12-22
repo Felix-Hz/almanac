@@ -1,0 +1,74 @@
+LVGL_DIR ?= /opt/lvgl
+BUILD ?= build/host
+
+CC ?= cc
+OPT ?= -O2 -g
+WARN := -Wall -Wextra -Werror -Wshadow -Wformat=2 -Wstrict-prototypes -Wmissing-prototypes \
+        -Wvla -Wconversion -Wno-sign-conversion
+CPPFLAGS := -Isrc -Itools -isystem $(LVGL_DIR) -DLV_CONF_INCLUDE_SIMPLE -D_DEFAULT_SOURCE
+CFLAGS := -std=c11 $(OPT) $(WARN)
+LVGL_CFLAGS := -std=gnu11 $(OPT) -w
+
+LVGL_SRC := $(shell find $(LVGL_DIR)/src -name '*.c')
+LVGL_OBJ := $(patsubst $(LVGL_DIR)/%.c,$(BUILD)/lvgl/%.o,$(LVGL_SRC))
+
+UI_SRC := src/theme.c src/icon.c src/widgets.c src/shell.c src/pages.c $(wildcard src/pages/*.c)
+DATA_SRC := src/data/today.c
+FONT_SRC := $(wildcard src/fonts/*.c)
+UI_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(UI_SRC) $(DATA_SRC))
+FONT_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(FONT_SRC))
+
+TESTS := $(patsubst tests/%.c,$(BUILD)/tests/%,$(wildcard tests/test_*.c))
+SAN := -fsanitize=address,undefined -fno-omit-frame-pointer
+
+.PHONY: all test snapshots fonts pi clean
+all: snapshots
+
+$(BUILD)/lvgl/%.o: $(LVGL_DIR)/%.c src/lv_conf.h
+	@mkdir -p $(@D)
+	@$(CC) $(CPPFLAGS) $(LVGL_CFLAGS) -c $< -o $@
+
+$(BUILD)/src/fonts/%.o: src/fonts/%.c
+	@mkdir -p $(@D)
+	@$(CC) $(CPPFLAGS) $(LVGL_CFLAGS) -c $< -o $@
+
+$(BUILD)/%.o: %.c
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -c $< -o $@
+
+$(BUILD)/liblvgl.a: $(LVGL_OBJ)
+	@rm -f $@
+	@ar rcs $@ $^
+
+$(BUILD)/snapshot: $(UI_OBJ) $(FONT_OBJ) $(BUILD)/src/source_example.o $(BUILD)/tools/snapshot.o \
+                   $(BUILD)/tools/png.o $(BUILD)/liblvgl.a
+	$(CC) $(OPT) -o $@ $^ -lm
+
+$(BUILD)/almanac: $(UI_OBJ) $(FONT_OBJ) $(BUILD)/src/source_live.o $(BUILD)/src/main.o \
+                  $(BUILD)/src/platform/touch.o $(BUILD)/liblvgl.a
+	$(CC) $(OPT) -static -o $@ $^ -lm
+
+PI_CC := zig cc -target aarch64-linux-musl
+pi:
+	ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/build/zig ZIG_LOCAL_CACHE_DIR=$(CURDIR)/build/zig \
+	$(MAKE) BUILD=build/pi CC="$(PI_CC)" OPT="-O2" build/pi/almanac
+	@ls -l build/pi/almanac
+
+snapshots: $(BUILD)/snapshot
+	@mkdir -p build/snapshots
+	TZ=Pacific/Auckland $(BUILD)/snapshot build/snapshots
+
+$(BUILD)/tests/test_%: tests/test_%.c $(DATA_SRC)
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(SAN) -o $@ $^
+
+test: $(TESTS)
+	@for t in $^; do echo "$$t"; $$t || exit 1; done
+
+fonts:
+	tools/fonts.sh
+
+clean:
+	rm -rf build
+
+-include $(UI_OBJ:.o=.d)
