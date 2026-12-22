@@ -75,7 +75,7 @@ snapshots: $(BUILD)/snapshot
 	@mkdir -p build/snapshots
 	TZ=Pacific/Auckland $(BUILD)/snapshot build/snapshots
 
-$(BUILD)/tests/test_%: tests/test_%.c $(DATA_SRC) tests/check.h
+$(BUILD)/tests/test_%: tests/test_%.c $(DATA_SRC) $(wildcard src/data/*.h src/platform/*.h) tests/check.h
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(SAN) -o $@ $(filter %.c,$^) -lm
 
@@ -94,3 +94,5 @@ clean:
 	rm -rf build
 
 -include $(UI_OBJ:.o=.d)
+
+-include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
