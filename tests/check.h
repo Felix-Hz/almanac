@@ -6,6 +6,14 @@
 
 static int check_failures;
 
+#define CHECK(cond)                                                                                \
+    do {                                                                                           \
+        if (!(cond)) {                                                                             \
+            fprintf(stderr, "%s:%d: failed: %s\n", __FILE__, __LINE__, #cond);                     \
+            check_failures++;                                                                      \
+        }                                                                                          \
+    } while (0)
+
 #define CHECK_STR(got, want)                                                                       \
     do {                                                                                           \
         if (strcmp((got), (want)) != 0) {                                                          \

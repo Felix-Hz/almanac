@@ -46,6 +46,15 @@ static void styles_init(void)
     lv_style_set_border_width(&styles.rule_top, 1);
     lv_style_set_border_color(&styles.rule_top, palette.rule);
 
+    lv_style_init(&styles.rule_bottom);
+    lv_style_set_border_side(&styles.rule_bottom, LV_BORDER_SIDE_BOTTOM);
+    lv_style_set_border_width(&styles.rule_bottom, 1);
+    lv_style_set_border_color(&styles.rule_bottom, palette.rule);
+
+    lv_style_init(&styles.pressed);
+    lv_style_set_bg_color(&styles.pressed, palette.tint);
+    lv_style_set_bg_opa(&styles.pressed, LV_OPA_COVER);
+
     lv_style_init(&styles.nav);
     lv_style_set_bg_color(&styles.nav, palette.surface);
     lv_style_set_bg_opa(&styles.nav, LV_OPA_COVER);
@@ -70,6 +79,7 @@ static void styles_init(void)
     text_style(TEXT_TITLE, &font_serif_22, palette.ink2);
     text_style(TEXT_HEADLINE, &font_serif_40, palette.ink);
     text_style(TEXT_DISPLAY, &font_display_112, palette.ink);
+    text_style(TEXT_LINK, &font_sans_14, palette.ink3);
     lv_style_set_text_letter_space(&styles.text[TEXT_DISPLAY], -4);
     lv_style_set_text_letter_space(&styles.text[TEXT_HEADLINE], -1);
 }
@@ -112,6 +122,16 @@ void theme_text_set(lv_obj_t *label, theme_text_t kind, const char *text)
     }
     caps[i] = '\0';
     lv_label_set_text(label, caps);
+}
+
+void theme_text_alert(lv_obj_t *label, theme_text_t kind, bool alert)
+{
+    if (alert) {
+        lv_obj_set_style_text_color(label, palette.ember, 0);
+    } else {
+        lv_obj_remove_local_style_prop(label, LV_STYLE_TEXT_COLOR, 0);
+    }
+    (void)kind;
 }
 
 lv_obj_t *theme_text(lv_obj_t *parent, theme_text_t kind, const char *text)

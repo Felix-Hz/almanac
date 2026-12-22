@@ -35,7 +35,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how the code is laid out and how to a
 almanac [--fb /dev/fb1] [--touch /dev/input/event0] [--rotate 90|270]
 ```
 
-`ALMANAC_TOUCH` adjusts the touch panel: `swap`, `invx`, `invy`, `cal=XMIN:XMAX:YMIN:YMAX` and `debug`, comma separated.
+`ALMANAC_TOUCH` adjusts the touch panel, comma separated: `swap` swaps the axes, `invx` and `invy` flip an axis from the default, `cal=XMIN:XMAX:YMIN:YMAX` sets the raw range, and `debug` logs each tap.
 
 ## Licence
 

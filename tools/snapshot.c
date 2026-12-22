@@ -1,3 +1,4 @@
+#include "modal.h"
 #include "page.h"
 #include "png.h"
 #include "shell.h"
@@ -33,6 +34,27 @@ static void flush(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
     lv_display_flush_ready(disp);
 }
 
+static int capture(lv_display_t *disp, const char *dir, const char *page, const char *detail)
+{
+    lv_obj_invalidate(lv_screen_active());
+    lv_obj_invalidate(lv_layer_top());
+    lv_refr_now(disp);
+
+    char name[48], path[512];
+    snprintf(name, sizeof name, "%s%s%s", page, detail ? "-" : "", detail ? detail : "");
+    for (char *c = name; *c; c++) {
+        *c = (char)(*c >= 'A' && *c <= 'Z' ? *c + 32 : *c);
+    }
+    snprintf(path, sizeof path, "%s/%s.png", dir, name);
+    int err = png_write_rgb(path, rgb, THEME_WIDTH, THEME_HEIGHT);
+    if (err != 0) {
+        fprintf(stderr, "snapshot: %s: %s\n", path, strerror(-err));
+        return 1;
+    }
+    printf("%s\n", path);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : "build/snapshots";
@@ -50,21 +72,11 @@ int main(int argc, char **argv)
     int failed = 0;
     for (size_t i = 0; i < pages_count; i++) {
         shell_show(i);
-        lv_obj_invalidate(lv_screen_active());
-        lv_refr_now(disp);
-
-        char name[32], path[512];
-        snprintf(name, sizeof name, "%s", pages[i]->name);
-        for (char *c = name; *c; c++) {
-            *c = (char)(*c >= 'A' && *c <= 'Z' ? *c + 32 : *c);
-        }
-        snprintf(path, sizeof path, "%s/%s.png", dir, name);
-        int err = png_write_rgb(path, rgb, THEME_WIDTH, THEME_HEIGHT);
-        if (err != 0) {
-            fprintf(stderr, "snapshot: %s: %s\n", path, strerror(-err));
-            failed = 1;
-        } else {
-            printf("%s\n", path);
+        failed |= capture(disp, dir, pages[i]->name, NULL);
+        for (size_t d = 0; d < pages[i]->details_count; d++) {
+            pages[i]->details[d].open();
+            failed |= capture(disp, dir, pages[i]->name, pages[i]->details[d].name);
+            modal_close();
         }
     }
     return failed;
