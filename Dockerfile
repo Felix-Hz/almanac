@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-FROM debian@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS lvgl
+FROM debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c AS lvgl
 ARG LVGL_VERSION=9.6.1
 ADD --checksum=sha256:5ceff62b9d773b9c7b6e4f5ff062433c38283a5cc902ebff31dcc8ff19d9d7b8 \
     https://github.com/lvgl/lvgl/archive/refs/tags/v${LVGL_VERSION}.tar.gz /tmp/lvgl.tgz
@@ -10,7 +10,7 @@ COPY --from=lvgl /opt/lvgl /opt/lvgl
 ENV LVGL_DIR=/opt/lvgl
 WORKDIR /src
 
-FROM debian@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS dev
+FROM debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c AS dev
 COPY --from=lvgl /opt/lvgl /opt/lvgl
 
 ARG DEBIAN_MIRROR=http://ftp.nz.debian.org/debian
